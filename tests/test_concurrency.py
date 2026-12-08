@@ -1,4 +1,4 @@
-﻿"""
+"""
 Pharma Intelligence System
 Concurrent sales integration test.
 """
@@ -53,6 +53,7 @@ def concurrency_environment():
                     "triggers.sql",
                     "transactions.sql",
                     "views.sql",
+                    "integrity.sql",
                 ]:
 
                     sql = (
