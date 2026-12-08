@@ -1,103 +1,129 @@
 """
-Database connectivity and schema integration tests.
+Pharma Intelligence System
+Central PostgreSQL database connection module.
 """
 
-from sqlalchemy import text
+import os
+from pathlib import Path
 
-from src.database import (
-    get_engine,
-    check_connection,
-    get_database_summary,
+from dotenv import load_dotenv
+from sqlalchemy import create_engine, text
+from sqlalchemy.engine import URL
+
+
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
+
+load_dotenv(PROJECT_ROOT / ".env")
+
+REQUIRED_VARIABLES = [
+    "DB_HOST",
+    "DB_PORT",
+    "DB_NAME",
+    "DB_USER",
+    "DB_PASSWORD",
+]
+
+missing_variables = [
+    variable
+    for variable in REQUIRED_VARIABLES
+    if not os.getenv(variable)
+]
+
+if missing_variables:
+    raise RuntimeError(
+        "Missing database configuration: "
+        + ", ".join(missing_variables)
+    )
+
+DATABASE_URL = URL.create(
+    drivername="postgresql+psycopg2",
+    username=os.getenv("DB_USER"),
+    password=os.getenv("DB_PASSWORD"),
+    host=os.getenv("DB_HOST"),
+    port=int(os.environ["DB_PORT"]),
+    database=os.getenv("DB_NAME"),
+)
+
+engine = create_engine(
+    DATABASE_URL,
+    pool_pre_ping=True,
+    pool_size=5,
+    max_overflow=10,
+    connect_args={
+        "connect_timeout": 5,
+        "options": "-c timezone=Europe/Istanbul",
+    },
 )
 
 
-def test_database_connection():
-
-    result = check_connection()
-
-    assert result["database_name"] == "pharma_intelligence"
+def get_engine():
+    return engine
 
 
-def test_total_tables():
+def check_connection():
+    query = text("""
+        SELECT
+            current_database() AS database_name,
+            current_user AS database_user,
+            current_setting('server_version')
+                AS postgresql_version,
+            current_setting('TimeZone')
+                AS timezone,
+            CURRENT_TIMESTAMP AS connection_time
+    """)
 
-    result = get_database_summary()
-
-    assert result["total_tables"] == 10
-
-
-def test_total_views():
-
-    result = get_database_summary()
-
-    assert result["total_views"] == 5
-
-
-def test_required_tables():
-
-    expected_tables = {
-        "categories",
-        "manufacturers",
-        "suppliers",
-        "products",
-        "purchases",
-        "purchase_items",
-        "inventory_batches",
-        "sales",
-        "sale_items",
-        "stock_movements",
-    }
-
-    with get_engine().connect() as connection:
-
-        result = connection.execute(text("""
-            SELECT table_name
-            FROM information_schema.tables
-            WHERE table_schema = 'public'
-              AND table_type = 'BASE TABLE'
-        """))
-
-        actual_tables = set(result.scalars())
-
-    assert actual_tables == expected_tables
+    with engine.connect() as connection:
+        result = connection.execute(query)
+        return dict(result.mappings().one())
 
 
-def test_inventory_reconciliation():
+def get_database_summary():
+    query = text("""
+        SELECT
+            (
+                SELECT COUNT(*)
+                FROM information_schema.tables
+                WHERE table_schema = 'public'
+                  AND table_type = 'BASE TABLE'
+            ) AS total_tables,
+            (
+                SELECT COUNT(*)
+                FROM information_schema.views
+                WHERE table_schema = 'public'
+            ) AS total_views,
+            (
+                SELECT COUNT(*)
+                FROM pg_indexes
+                WHERE schemaname = 'public'
+            ) AS total_indexes
+    """)
 
-    with get_engine().connect() as connection:
-
-        violations = connection.execute(text("""
-            SELECT COUNT(*)
-            FROM vw_stock_reconciliation
-            WHERE discrepancy <> 0
-        """)).scalar_one()
-
-    assert violations == 0
+    with engine.connect() as connection:
+        result = connection.execute(query)
+        return dict(result.mappings().one())
 
 
-def test_negative_inventory():
+if __name__ == "__main__":
+    try:
+        print("=" * 55)
+        print("PHARMA INTELLIGENCE SYSTEM")
+        print("DATABASE CONNECTION TEST")
+        print("=" * 55)
 
-    with get_engine().connect() as connection:
+        for key, value in check_connection().items():
+            print(f"{key}: {value}")
 
-        violations = connection.execute(text("""
-            SELECT COUNT(*)
-            FROM inventory_batches
-            WHERE quantity_on_hand < 0
-        """)).scalar_one()
+        print("\nDATABASE SUMMARY")
 
-    assert violations == 0
+        for key, value in get_database_summary().items():
+            print(f"{key}: {value}")
 
+        print("\nSUCCESS: PostgreSQL connection established.")
 
-def test_inventory_functions():
+    except Exception as error:
+        print("\nERROR: Database connection test failed.")
+        print(f"Error type: {type(error).__name__}")
+        raise SystemExit(1) from None
 
-    with get_engine().connect() as connection:
-
-        result = connection.execute(text("""
-            SELECT
-                get_physical_stock(0) AS physical_stock,
-                get_available_stock(0) AS available_stock,
-                get_inventory_value(0) AS inventory_value
-        """)).mappings().one()
-
-    assert result["physical_stock"] == 0
-    assert result["available_stock"] == 0
-    assert result["inventory_value"] == 0
+    finally:
+        engine.dispose()
