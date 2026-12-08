@@ -332,17 +332,21 @@ SELECT 'Analytical Views', COUNT(*)
 FROM information_schema.views
 WHERE table_schema = 'public'
 UNION ALL
-SELECT 'Table Constraints (PK/FK/UK/CHECK)', COUNT(*)
-FROM information_schema.table_constraints
-WHERE table_schema = 'public'
+SELECT 'Table Constraints (PK/FK/UK/CHECK/NN)' AS object_type, COUNT(*)::BIGINT AS object_count
+FROM pg_constraint c
+JOIN pg_class cl ON cl.oid = c.conrelid
+JOIN pg_namespace n ON n.oid = cl.relnamespace
+WHERE n.nspname = 'public'
 UNION ALL
 SELECT 'Indexes (Manual + Constraint)', COUNT(*)
 FROM pg_indexes
 WHERE schemaname = 'public'
 UNION ALL
-SELECT 'Active Triggers', COUNT(DISTINCT trigger_name)
-FROM information_schema.triggers
-WHERE trigger_schema = 'public'
+SELECT 'Active Triggers', COUNT(*)
+FROM pg_trigger t
+JOIN pg_class cl ON cl.oid = t.tgrelid
+JOIN pg_namespace n ON n.oid = cl.relnamespace
+WHERE n.nspname = 'public' AND NOT t.tgisinternal
 UNION ALL
 SELECT 'User-Defined Functions', COUNT(*)
 FROM pg_proc p

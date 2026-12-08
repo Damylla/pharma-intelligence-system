@@ -133,9 +133,30 @@ export default function SqlAnalyticsLab() {
   };
 
   useEffect(() => {
-    if (selectedId) {
-      executeQuery(selectedId, includeExplain);
-    }
+    if (!selectedId) return;
+    let cancelled = false;
+    (async () => {
+      setRunning(true);
+      try {
+        const res = await api.get<QueryResult>(`/sql-lab/execute/${selectedId}`, {
+          include_explain: includeExplain,
+        });
+        if (!cancelled) {
+          setResult(res);
+        }
+      } catch (e) {
+        if (!cancelled) {
+          setError(e instanceof Error ? e.message : "Query execution failed.");
+        }
+      } finally {
+        if (!cancelled) {
+          setRunning(false);
+        }
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
   }, [selectedId, includeExplain]);
 
   if (loading) {
@@ -322,7 +343,7 @@ export default function SqlAnalyticsLab() {
                     <Terminal className="h-4 w-4 text-glacier" />
                     EXPLAIN (ANALYZE, BUFFERS) Plan
                   </div>
-                  <pre className="overflow-x-auto rounded-xl border border-hairline bg-rail p-4 font-mono text-[11.5px] leading-relaxed text-ink-secondary">
+                  <pre className="overflow-x-auto whitespace-pre-wrap break-words rounded-xl border border-hairline bg-rail p-4 font-mono text-[11.5px] leading-relaxed text-ink-secondary">
                     {result.explain_analyze.join("\n")}
                   </pre>
                 </div>

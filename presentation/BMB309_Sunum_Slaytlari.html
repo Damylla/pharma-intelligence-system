@@ -1,0 +1,322 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Pharma Intelligence System — BMB 309 Sunum</title>
+  <style>
+    :root {
+      --bg: #141416; --card: #1c1c1e; --tit: #2c2c2e;
+      --ink: #f5f5f7; --sec: #a0a0a8; --muted: #72727b;
+      --brand: #687cf5; --glacier: #43bce8; --pos: #3cc88c; --warn: #ebb04d;
+      --border: rgba(255,255,255,0.09);
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: var(--bg); color: var(--ink);
+      font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      overflow: hidden; height: 100vh; display: flex; flex-direction: column;
+    }
+    .deck { flex: 1; position: relative; overflow: hidden; }
+    .slide {
+      position: absolute; inset: 0; padding: 48px 64px 72px;
+      display: none; flex-direction: column; justify-content: center;
+      background: radial-gradient(80% 60% at 90% 10%, rgba(104,124,245,0.12), transparent 60%),
+                  radial-gradient(60% 50% at 10% 90%, rgba(67,188,232,0.08), transparent 60%), var(--bg);
+    }
+    .slide.active { display: flex; }
+    .eyebrow { font-size: 12px; font-weight: 600; letter-spacing: .12em; text-transform: uppercase; color: var(--brand); margin-bottom: 10px; }
+    h1 { font-size: 42px; font-weight: 700; letter-spacing: -.03em; line-height: 1.12; }
+    h2 { font-size: 28px; font-weight: 650; letter-spacing: -.025em; margin-bottom: 16px; }
+    p.lead { font-size: 17px; color: var(--sec); max-width: 820px; line-height: 1.55; margin-top: 14px; }
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 22px; margin-top: 18px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; margin-top: 18px; }
+    .grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-top: 18px; }
+    .card {
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: 16px; padding: 20px;
+      box-shadow: inset 0 1px 0 rgba(255,255,255,.05);
+    }
+    .card h3 { font-size: 15px; font-weight: 600; margin-bottom: 8px; color: var(--ink); }
+    .card p, .card li { font-size: 13.5px; color: var(--sec); line-height: 1.55; }
+    .card ul { padding-left: 18px; display: flex; flex-direction: column; gap: 6px; }
+    .kpi { font-size: 30px; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--ink); }
+    .kpi.brand { color: var(--brand); }
+    .kpi.glacier { color: var(--glacier); }
+    .kpi.pos { color: var(--pos); }
+    .pill {
+      display: inline-block; padding: 4px 10px; border-radius: 999px; font-size: 11.5px;
+      font-weight: 600; background: rgba(104,124,245,.16); color: #b2bfff; margin-right: 6px;
+    }
+    .img-frame {
+      background: #101012; border: 1px solid var(--border); border-radius: 14px;
+      overflow: hidden; display: flex; align-items: center; justify-content: center; padding: 8px;
+    }
+    .img-frame img { max-width: 100%; max-height: 440px; object-fit: contain; border-radius: 8px; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; margin-top: 10px; }
+    th, td { padding: 10px 12px; border-bottom: 1px solid var(--border); text-align: left; }
+    th { color: var(--muted); text-transform: uppercase; font-size: 11px; letter-spacing: .06em; }
+    td.num { text-align: right; font-variant-numeric: tabular-nums; }
+    .notes {
+      margin-top: 14px; padding: 12px 16px; border-radius: 12px;
+      background: rgba(104,124,245,.1); border: 1px solid rgba(104,124,245,.25);
+      font-size: 12.5px; color: var(--sec); display: none;
+    }
+    body.show-notes .notes { display: block; }
+    .bar {
+      height: 52px; border-top: 1px solid var(--border); background: #101012;
+      display: flex; align-items: center; justify-content: space-between; padding: 0 28px;
+      font-size: 12.5px; color: var(--sec);
+    }
+    .btn {
+      background: var(--tit); color: var(--ink); border: 1px solid var(--border);
+      border-radius: 10px; padding: 6px 14px; font-size: 12.5px; cursor: pointer;
+    }
+    .btn:hover { border-color: var(--brand); }
+    .progress { position: fixed; top: 0; left: 0; height: 3px; background: linear-gradient(90deg, var(--brand), var(--glacier)); transition: width .2s ease; }
+  </style>
+</head>
+<body>
+  <div class="progress" id="prog"></div>
+  <main class="deck">
+    <!-- 1 -->
+    <section class="slide active">
+      <div class="eyebrow">BMB 309 — Veritabanı Yönetimi Dönem Projesi</div>
+      <h1>Pharma Intelligence System</h1>
+      <p class="lead">İlişkisel Veritabanı Tabanlı Eczane Stok, Satış Analitiği, Atomik FEFO İşlem Yönetimi ve Karar Destek Platformu</p>
+      <div style="margin-top: 26px;">
+        <span class="pill">PostgreSQL 18.7</span>
+        <span class="pill">10 Tablo · 3NF</span>
+        <span class="pill">50.000 Satış</span>
+        <span class="pill">FastAPI + React/TS</span>
+        <span class="pill">26/26 Pytest PASS</span>
+      </div>
+      <div class="card" style="margin-top: 32px; max-width: 680px;">
+        <p><strong>Grup Üyeleri:</strong> [Öğrenci 1 Adı Soyadı — No] · [Öğrenci 2 Adı Soyadı — No] · [Öğrenci 3 Adı Soyadı — No]</p>
+        <p style="margin-top:6px;"><strong>Ders Sorumlusu:</strong> [Öğretim Üyesi Adı Soyadı] &nbsp;|&nbsp; <strong>Tarih:</strong> 2026-12-08</p>
+      </div>
+      <div class="notes">Konuşma Notu: Projemiz PostgreSQL 18.7 merkezli 3NF ilişkisel veritabanı tasarımını modern bir karar destek web uygulamasıyla birleştirir.</div>
+    </section>
+
+    <!-- 2 -->
+    <section class="slide">
+      <div class="eyebrow">01 · Problem ve Amaçlar</div>
+      <h2>Neden İlişkisel Veritabanı Merkezli Eczane Zekâsı?</h2>
+      <div class="grid-2">
+        <div class="card">
+          <h3>Operasyonel Riskler</h3>
+          <ul>
+            <li><strong>SKT Kayıpları:</strong> Önce süresi dolacak partiler satılmadığında (FEFO eksikliği) raf ömrü geçen stoklar zarara dönüşür.</li>
+            <li><strong>Eşzamanlı Aşırı Satış:</strong> Satır kilitlemesi olmadığında eşzamanlı satışlar negatif stok oluşturabilir.</li>
+            <li><strong>Tarihsel Kârlılık Hatası:</strong> Güncel fiyatlar eski satışlara yansırsa gerçek brüt marj bozulur.</li>
+            <li><strong>Görünürlük Eksikliği:</strong> Düşük stok, yavaş hareket eden ürünler ve tedarikçi maliyet farkları izlenemez.</li>
+          </ul>
+        </div>
+        <div class="card">
+          <h3>Çözüm ve Gizlilik İlkesi</h3>
+          <ul>
+            <li>Tüm iş kurallarını <strong>PostgreSQL kısıt, tetikleyici ve fonksiyonlarında</strong> zorunlu kılma.</li>
+            <li>Teknik bilgisi olmayan eczane sahipleri için sade, açık ve sezgisel <strong>11 modüllü web arayüzü</strong>.</li>
+            <li><strong>%100 Sentetik Veri (Seed 42):</strong> Hiçbir gerçek hasta kaydı, reçete veya ticari eczane verisi kullanılmaz.</li>
+          </ul>
+        </div>
+      </div>
+      <div class="notes">Konuşma Notu: İş kurallarını arayüzde değil doğrudan veritabanında güvence altına aldık ve veri gizliliğini baştan koruduk.</div>
+    </section>
+
+    <!-- 3 -->
+    <section class="slide">
+      <div class="eyebrow">02 · Mimari ve Teknoloji Seçimi</div>
+      <h2>Katmanlı Sistem Mimarisi ve Teknoloji Karşılaştırması</h2>
+      <div class="grid-3">
+        <div class="card">
+          <h3>PostgreSQL 18.7 (Merkez)</h3>
+          <p>MVCC, satır düzeyi <code>FOR UPDATE</code> kilitlemesi, PL/pgSQL FEFO işlemleri, <code>EXPLAIN ANALYZE</code> ve rol tabanlı en az yetki güvenliği (SQLite ve Neo4j alternatiflerine göre ders ve iş gereksinimlerine en uygun).</p>
+        </div>
+        <div class="card">
+          <h3>FastAPI + SQLAlchemy 2.1</h3>
+          <p>Parametreli SQL sorguları, Pydantic v2 doğrulama ve ayrılmış süper kullanıcı olmayan havuzlar: <code>pharma_app_user</code> (operasyon) ve <code>pharma_analyst_user</code> (salt-okunur SQL Lab).</p>
+        </div>
+        <div class="card">
+          <h3>React 18 + TypeScript + Recharts</h3>
+          <p>Apple macOS Pro esintili koyu/açık tema, çift katmanlı kenar çubuğu, responsive masaüstü/mobil tasarım ve deterministik SQL tabanlı BI içgörüleri.</p>
+        </div>
+      </div>
+      <div class="notes">Konuşma Notu: ADR-001 ile FastAPI + React/TS mimarisine geçilirken PostgreSQL merkezî rolünü eksiksiz korudu.</div>
+    </section>
+
+    <!-- 4 -->
+    <section class="slide">
+      <div class="eyebrow">03 · Veritabanı Tasarımı (3NF)</div>
+      <h2>10 Tablolu İlişkisel Şema ve ER Diyagramı</h2>
+      <div class="img-frame" style="margin-top:8px;">
+        <img src="../docs/er_diagram.png" alt="ER Diyagramı" />
+      </div>
+      <div class="notes">Konuşma Notu: 10 tablo, 11 ON DELETE RESTRICT yabancı anahtar, 84 kısıt, 31 indeks, 5 görünüm ve 9 tetikleyici.</div>
+    </section>
+
+    <!-- 5 -->
+    <section class="slide">
+      <div class="eyebrow">04 · İşlem Bütünlüğü ve Güvenlik</div>
+      <h2>FEFO Tahsisi, Eşzamanlılık ve En Az Yetki (ADR-003)</h2>
+      <div class="grid-2">
+        <div class="card">
+          <h3>Atomik FEFO ve Eşzamanlılık Kanıtı</h3>
+          <ul>
+            <li><code>register_sale()</code> ürünleri <code>product_id</code> sırasıyla işler; uygun partileri <code>ORDER BY expiry_date, batch_id FOR UPDATE OF ib</code> ile kilitler.</li>
+            <li>Süresi dolmuş partiler ve pasif ürünler otomatik reddedilir; yetersiz stokta tüm sepet <code>ROLLBACK</code> edilir.</li>
+            <li><strong>Eşzamanlılık Testi:</strong> 10 birimlik stoğa paralel iki 7 birimlik satış → <strong>1 onay, 1 ret, nihai stok 3, 0 sapma</strong>.</li>
+          </ul>
+        </div>
+        <div class="card">
+          <h3>Süper Kullanıcısız Güvenlik Katmanı</h3>
+          <ul>
+            <li><code>pharma_tx_owner</code> (<code>NOLOGIN</code>, süper kullanıcı değil): 8 <code>SECURITY DEFINER</code> fonksiyonun sahibi (<code>search_path = pg_catalog, public, pg_temp</code>).</li>
+            <li><code>pharma_app_user</code>: Hiçbir tabloda doğrudan yazma yetkisi yok; yalnızca denetimli fonksiyonları çağırır.</li>
+            <li><code>pharma_analyst_user</code>: Salt-okunur SQL Analytics Lab; serbest SQL kapalı.</li>
+          </ul>
+        </div>
+      </div>
+      <div class="notes">Konuşma Notu: Rutin çalışma sırasında postgres süper kullanıcısı asla kullanılmaz.</div>
+    </section>
+
+    <!-- 6 -->
+    <section class="slide">
+      <div class="eyebrow">05 · Sentetik Veri Mühendisliği</div>
+      <h2>50.000 Satışın Bütünlük Atlanmadan Kronolojik Yüklenmesi</h2>
+      <div class="grid-4">
+        <div class="card"><div class="kpi brand">50,000</div><p>Başarılı Satış (Seed 42)</p></div>
+        <div class="card"><div class="kpi glacier">104,215</div><p>FEFO Satış Kalemi</p></div>
+        <div class="card"><div class="kpi">₺104.92M</div><p>24 Aylık Ciro (%35,66 Marj)</p></div>
+        <div class="card"><div class="kpi pos">0 İhlal</div><p>107.858 Hareket Mutabık</p></div>
+      </div>
+      <div class="card" style="margin-top:18px;">
+        <p><strong>Mühendislik Farkı:</strong> Tetikleyicileri kapatıp toplu CSV kopyalamak yerine, <code>1.535</code> satın alma, <code>6.984</code> dönemsel fiyat revizyonu, <code>25</code> ürün pasifleştirme ve <code>50.000</code> satış olayı kronolojik sırayla doğrudan <code>register_purchase()</code> ve <code>register_sale()</code> fonksiyonlarından <strong>93,3 saniyede</strong> geçirildi. Simülatör ile PostgreSQL finansal toplamları kuruşu kuruşuna eşleşti.</p>
+      </div>
+      <div class="notes">Konuşma Notu: Simülasyon özellikleri (popularity, target_margin vb.) veritabanı sütunlarından katı biçimde ayrıştırıldı.</div>
+    </section>
+
+    <!-- 7 -->
+    <section class="slide">
+      <div class="eyebrow">06 · SQL Analitiği ve Performans</div>
+      <h2>EXPLAIN (ANALYZE, BUFFERS) Ölçümleri ve SQL Lab</h2>
+      <div class="grid-2" style="align-items:center;">
+        <div class="card">
+          <h3>Ölçülen İndeks Performansı (PostgreSQL 18.7)</h3>
+          <table>
+            <thead><tr><th>Sorgu</th><th class="num">İndeksli</th><th class="num">Seq-Scan</th><th class="num">Hızlanma</th></tr></thead>
+            <tbody>
+              <tr><td>B2 · FEFO Parti Seçimi</td><td class="num">0.109 ms</td><td class="num">0.578 ms</td><td class="num" style="color:var(--pos);font-weight:700;">5.30x</td></tr>
+              <tr><td>B3 · Ürün Satış Geçmişi</td><td class="num">0.160 ms</td><td class="num">0.477 ms</td><td class="num" style="color:var(--pos);font-weight:700;">2.98x</td></tr>
+              <tr><td>B4 · Yaklaşan SKT Partileri</td><td class="num">1.081 ms</td><td class="num">1.967 ms</td><td class="num">1.82x</td></tr>
+              <tr><td>B1 · 30 Günlük Satış Penceresi</td><td class="num">26.609 ms</td><td class="num">29.094 ms</td><td class="num">1.09x</td></tr>
+              <tr><td>B5 · 24 Ay Tam Kategori (Q01)</td><td class="num">788.66 ms</td><td class="num">925.22 ms</td><td class="num">Tam tarama*</td></tr>
+            </tbody>
+          </table>
+          <p style="margin-top:8px;font-size:12px;">*Tüm 104.215 satır toplulaştırıldığında optimizatör sıralı tarama + Hash Join planını tercih eder.</p>
+        </div>
+        <div class="img-frame">
+          <img src="../docs/evidence/screenshots/12_sql_analytics_lab.png" alt="SQL Analytics Lab" />
+        </div>
+      </div>
+      <div class="notes">Konuşma Notu: 11 küratörlü BMB 309 sorgusu salt-okunur pharma_analyst_user rolüyle canlı çalıştırılır.</div>
+    </section>
+
+    <!-- 8 -->
+    <section class="slide">
+      <div class="eyebrow">07 · İleri Analitik ve Talep Tahmini</div>
+      <h2>ABC/XYZ Segmentasyonu ve Kronolojik Talep Tahmini</h2>
+      <div class="grid-2" style="align-items:center;">
+        <div class="img-frame">
+          <img src="../docs/evidence/charts/05_abc_xyz_matrix.png" alt="ABC XYZ Matrix" />
+        </div>
+        <div class="img-frame">
+          <img src="../docs/evidence/screenshots/10_demand_forecasting.png" alt="Demand Forecasting" />
+        </div>
+      </div>
+      <div class="card" style="margin-top:14px;">
+        <p><strong>Bulgular:</strong> <strong>Class A</strong> (293 ürün = %80,07 ciro); <strong>AX</strong> (157 ürün = %53,8 ciro). Kronolojik Eğitim (18A) / Doğrulama (3A) / Test (3A) ayrımında <strong>Seasonal Ridge</strong> <code>%14,12</code> Test WAPE ile 7 günlük mevsimsel saf modele (<code>%17,26</code>) göre <strong>3,14 puan</strong> iyileşme sağladı. <em>(Sentetik modelleme varsayımıdır; gerçek klinik/ticari doğruluk iddiası taşımaz.)</em></p>
+      </div>
+      <div class="notes">Konuşma Notu: Veri sızıntısı olmadan kronolojik bölme ve %80 ampirik belirsizlik bandı kullandık.</div>
+    </section>
+
+    <!-- 9 -->
+    <section class="slide">
+      <div class="eyebrow">08 · Canlı Demo ve Yedek Ekran Görüntüleri</div>
+      <h2>Apple macOS Pro Arayüzü — Koyu &amp; Açık Tema</h2>
+      <div class="grid-2">
+        <div class="img-frame"><img src="../docs/evidence/screenshots/01_executive_overview_dark.png" alt="Executive Overview Dark" /></div>
+        <div class="img-frame"><img src="../docs/evidence/screenshots/02_executive_overview_light.png" alt="Executive Overview Light" /></div>
+      </div>
+      <p class="lead" style="font-size:14px;margin-top:12px;">Canlı Demo Sırası (<code>start.bat</code> → <code>http://localhost:5173</code>): 1) Executive Overview (90D→24M, Tema) · 2) Inventory FEFO Modal · 3) Expiry Risk (30d→60d) · 4) Transaction Center FEFO Preview · 5) SQL Analytics Lab · 6) System Health</p>
+      <div class="notes">Konuşma Notu: Bu slayt canlı demo öncesinde veya ağ/sunucu yedeği olarak kullanılabilir.</div>
+    </section>
+
+    <!-- 10 -->
+    <section class="slide">
+      <div class="eyebrow">09 · Doğrulama, Kısıtlar ve Gelecek Çalışmalar</div>
+      <h2>Test Kanıtları, Kısıtlar ve Sonuç</h2>
+      <div class="grid-3">
+        <div class="card">
+          <h3>Doğrulanan Kalite</h3>
+          <ul>
+            <li><strong>26/26 Pytest PASS</strong> (`11.07s`, izole şemalar)</li>
+            <li><strong>5/5 SQL Entegrasyon Testi PASS</strong></li>
+            <li><strong>0</strong> Tarayıcı konsol / HTTP hatası</li>
+            <li><strong>0</strong> İhlal ve <strong>0</strong> stok mutabakat sapması</li>
+          </ul>
+        </div>
+        <div class="card">
+          <h3>Kısıtlar ve Şeffaflık</h3>
+          <ul>
+            <li>%100 sentetik veri — gerçek eczane verisi değildir.</li>
+            <li>Vergi, iade, SGK geri ödeme ve tedarik süresi kapsam dışı.</li>
+            <li>Yapay zekâ araçları (ChatGPT, Google Antigravity) şeffaf biçimde <code>docs/ai_usage.md</code>'de belgelenmiştir.</li>
+          </ul>
+        </div>
+        <div class="card">
+          <h3>Gelecek Çalışmalar</h3>
+          <ul>
+            <li>İade ve fire/imha stok hareketleri</li>
+            <li>Tedarikçi teslim süresi (lead-time) takibi</li>
+            <li>Çok şubeli yapı ve JWT/OAuth2 kimlik doğrulama</li>
+          </ul>
+        </div>
+      </div>
+      <p class="lead" style="margin-top:24px;text-align:center;max-width:none;">Teşekkür ederiz — Sorularınızı yanıtlamaktan memnuniyet duyarız.</p>
+      <div class="notes">Konuşma Notu: Tüm kaynak kod, SQL betikleri, testler ve rapor tekrarlanabilir şekilde depoda sunulmuştur.</div>
+    </section>
+  </main>
+
+  <footer class="bar">
+    <span>Pharma Intelligence System · BMB 309 Sunum Destesi</span>
+    <div style="display:flex;gap:8px;align-items:center;">
+      <button class="btn" id="notesBtn">Konuşma Notları (N)</button>
+      <button class="btn" id="prevBtn">← Önceki</button>
+      <span id="counter" style="min-width:60px;text-align:center;font-variant-numeric:tabular-nums;">1 / 10</span>
+      <button class="btn" id="nextBtn">Sonraki →</button>
+    </div>
+  </footer>
+
+  <script>
+    const slides = [...document.querySelectorAll(".slide")];
+    let idx = 0;
+    const render = () => {
+      slides.forEach((s, i) => s.classList.toggle("active", i === idx));
+      document.getElementById("counter").textContent = `${idx + 1} / ${slides.length}`;
+      document.getElementById("prog").style.width = `${((idx + 1) / slides.length) * 100}%`;
+    };
+    const next = () => { if (idx < slides.length - 1) { idx++; render(); } };
+    const prev = () => { if (idx > 0) { idx--; render(); } };
+    document.getElementById("nextBtn").onclick = next;
+    document.getElementById("prevBtn").onclick = prev;
+    document.getElementById("notesBtn").onclick = () => document.body.classList.toggle("show-notes");
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "ArrowRight" || e.key === " ") next();
+      if (e.key === "ArrowLeft") prev();
+      if (e.key.toLowerCase() === "n") document.body.classList.toggle("show-notes");
+    });
+    render();
+  </script>
+</body>
+</html>

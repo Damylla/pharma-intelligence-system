@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from "react";
 import { ArrowDown, ArrowUp, ArrowUpDown, Download, Search } from "lucide-react";
-import { cn, exportToCsv } from "@/lib/utils";
+import { cn, exportToCsv, formatNumber } from "@/lib/utils";
 import { Button } from "./primitives";
 
 export interface ColumnDef<T> {
@@ -201,8 +201,8 @@ export function DataTable<T extends object>({
       {sorted.length > pageSize && (
         <div className="flex flex-wrap items-center justify-between gap-2 text-[12.5px] text-ink-secondary">
           <span className="tabular-nums">
-            Showing {(safePage - 1) * pageSize + 1}–
-            {Math.min(safePage * pageSize, sorted.length)} of {sorted.length.toLocaleString()}
+            Showing {formatNumber((safePage - 1) * pageSize + 1)}–
+            {formatNumber(Math.min(safePage * pageSize, sorted.length))} of {formatNumber(sorted.length)}
           </span>
           <div className="flex items-center gap-1.5">
             <Button

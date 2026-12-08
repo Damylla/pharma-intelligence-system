@@ -1,122 +1,93 @@
-# Test Plan and Acceptance Criteria
+# Test Plan, Verification Evidence, and Acceptance Criteria
 
 ## Pharma Intelligence System
 
-## 1. Testing Objectives
+- **Execution Date:** 2026-12-08
+- **Environment:** Windows, PostgreSQL `18.7`, Python `3.14.3` (`.venv`), `pytest 9.2.0`, FastAPI `0.165.2`, Node.js `v24.14.0`, Vite `6.4.6`, React `18.3.1`
+- **Dataset Under Test:** `15` categories, `30` manufacturers, `10` suppliers, `1,000` products, `1,535` purchases, `3,643` batches, `50,000` sales, `104,215` sale items, `107,858` stock movements (isolated test schemas used for all mutating tests so primary dataset is never altered).
 
-- Verify database integrity.
-- Validate business rules.
-- Verify SQL analytical results.
-- Ensure transactional consistency.
-- Test application functionality.
-- Evaluate reproducibility and security.
+## 1. Automated Execution Summary
 
-## 2. Database Integrity Tests
+- **Pytest Suite (`.\.venv\Scripts\python.exe -m pytest -v --tb=short`):** **`26 passed, 0 failed` (`11.07s`)**
+  - `tests/test_database.py` (7 tests)
+  - `tests/test_concurrency.py` (1 multi-threaded concurrency test)
+  - `tests/test_integrity_and_rules.py` (3 comprehensive isolated-schema tests)
+  - `tests/test_security_and_roles.py` (6 role, `SECURITY DEFINER`, SQLi & secret hygiene tests)
+  - `tests/test_analytics_and_reproducibility.py` (5 reproducibility, numerical accuracy, ABC/XYZ & forecasting tests)
+  - `tests/test_api_endpoints.py` (4 FastAPI endpoint, validation, SQL Lab read-only & non-disclosure tests)
+- **SQL Integration Scripts (all rolled back cleanly):** **`5/5 passed`** (`database/seed.sql`, `tests/test_fefo.sql`, `tests/test_advanced_transactions.sql`, `tests/test_role_transactions.sql`, `tests/test_security.sql`)
+- **Frontend Production Build (`npm --prefix frontend run build`):** **`0 TypeScript errors`, `2,083 modules built`**
+- **Real Browser QA (Desktop `1440×900` + Mobile `390×844`, Dark + Light modes across all 11 routes):** **`0 console errors`, `0 failed HTTP requests`, `14` screenshots archived in `docs/evidence/screenshots/`**
 
-| Test ID | Test Scenario | Expected Result |
-|---|---|---|
-| TC-001 | Insert a valid product | Record inserted successfully |
-| TC-002 | Insert a duplicate primary key | Operation rejected |
-| TC-003 | Insert an invalid foreign key | Operation rejected |
-| TC-004 | Insert a negative price | Operation rejected |
-| TC-005 | Insert a negative inventory quantity | Operation rejected |
-| TC-006 | Delete a product with historical transactions | Operation rejected |
+## 2. Verified Test Matrix (`TC-001` – `TC-040`)
 
-## 3. Transaction and Inventory Tests
+### Database Integrity Tests
 
-| Test ID | Test Scenario | Expected Result |
-|---|---|---|
-| TC-007 | Sell a product with sufficient inventory | Sale recorded and stock reduced |
-| TC-008 | Sell more units than available | Sale rejected and stock unchanged |
-| TC-009 | Attempt to sell expired inventory | Expired batch excluded |
-| TC-010 | Sell a product with multiple eligible batches | Earliest eligible expiration date prioritized |
-| TC-011 | Simulate failure during a sales transaction | All associated changes rolled back |
-| TC-012 | Execute concurrent sales against limited inventory | No negative inventory or overselling |
-| TC-013 | Record a valid purchase | Inventory increased |
-| TC-014 | Simulate purchase transaction failure | All associated changes rolled back |
-| TC-015 | Reconcile inventory movements | Recorded balances match inventory quantities |
-| TC-016 | Sell an inactive product | Operation rejected |
+| Test ID | Test Scenario | Verification Method | Actual Result | Status |
+|---|---|---|---|---|
+| TC-001 | Insert a valid product | `test_clean_install_and_declarative_constraints` | Product inserted with generated `product_id` | PASS |
+| TC-002 | Insert duplicate barcode / unique key | `test_clean_install_and_declarative_constraints` | Rejected with `IntegrityError` | PASS |
+| TC-003 | Insert invalid foreign key (`category_id=999999`) | `test_clean_install_and_declarative_constraints` | Rejected with `ForeignKeyViolation` | PASS |
+| TC-004 | Insert negative selling price (`-10.00`) | `test_clean_install_and_declarative_constraints` + API 422 | Rejected by CHECK constraint & Pydantic | PASS |
+| TC-005 | Set negative inventory quantity (`-1`) | `test_clean_install_and_declarative_constraints` | Rejected by `quantity_on_hand >= 0` CHECK | PASS |
+| TC-006 | Delete product with historical transactions | `test_clean_install_and_declarative_constraints` + `manage_delete_product` | Rejected by `ON DELETE RESTRICT` | PASS |
 
-## 4. SQL Analytics Tests
+### Transaction, Concurrency & Inventory Tests
 
-| Test ID | Test Scenario | Expected Result |
-|---|---|---|
-| TC-017 | Calculate revenue from known transactions | Matches expected revenue |
-| TC-018 | Calculate cost of goods sold | Matches historical acquisition costs |
-| TC-019 | Calculate gross profit | Revenue minus cost of goods sold |
-| TC-020 | Calculate gross profit margin | Matches expected percentage |
-| TC-021 | Rank products by sales | Correct ranking |
-| TC-022 | Filter transactions by date | Only matching transactions returned |
-| TC-023 | Identify products without sales | Correct unsold products returned |
-| TC-024 | Calculate growth with zero previous revenue | No division-by-zero error |
-| TC-025 | Calculate inventory value | Matches batch quantities and costs |
-| TC-026 | Evaluate near-expiry batches | Correct expiration risk classification |
+| Test ID | Test Scenario | Verification Method | Actual Result | Status |
+|---|---|---|---|---|
+| TC-007 | Sell product with sufficient inventory | `tests/test_fefo.sql`, `test_fefo_tiebreak_historical_cost_and_chronology` | Sale committed, stock reduced, movement recorded | PASS |
+| TC-008 | Sell more units than available | `tests/test_fefo.sql`, `tests/test_advanced_transactions.sql` | Rejected (`Insufficient stock`); stock unchanged | PASS |
+| TC-009 | Attempt to sell expired inventory | `tests/test_advanced_transactions.sql` (PASS 03) | Expired batch excluded and sale rejected | PASS |
+| TC-010 | Sell product across multiple batches (FEFO + tie-break) | `tests/test_fefo.sql`, `test_fefo_tiebreak_historical_cost_and_chronology` | Earliest expiry (and lowest `batch_id` on tie) depleted first | PASS |
+| TC-011 | Simulate failure during multi-product sale | `tests/test_advanced_transactions.sql` (PASS 02) | Entire transaction rolled back atomically | PASS |
+| TC-012 | Concurrent sales against limited stock (10 units, two 7-unit requests) | `tests/test_concurrency.py::test_concurrent_sales` | 1 committed, 1 rejected, final stock = 3, 0 discrepancies | PASS |
+| TC-013 | Record valid multi-item purchase | `tests/test_fefo.sql`, `tests/test_advanced_transactions.sql` | Batches and positive `PURCHASE` movements created | PASS |
+| TC-014 | Simulate failed purchase (expired batch) | `tests/test_advanced_transactions.sql` (PASS 05) | All items and header rolled back cleanly | PASS |
+| TC-015 | Reconcile stored batch balances with `stock_movements` | `test_inventory_reconciliation`, `loader.py --verify-only` | `0` discrepancies across all `3,643` batches (`107,858` movements) | PASS |
+| TC-016 | Attempt to sell inactive product | `tests/test_advanced_transactions.sql` (PASS 04) | Rejected (`Product % is inactive`) | PASS |
 
-## 5. Application Tests
+### SQL Analytics & Numerical Correctness Tests
 
-| Test ID | Test Scenario | Expected Result |
-|---|---|---|
-| TC-027 | Start Streamlit application | Application loads successfully |
-| TC-028 | Connect to PostgreSQL | Connection established |
-| TC-029 | Apply dashboard filters | Correct results displayed |
-| TC-030 | Submit invalid form inputs | Clear validation message |
-| TC-031 | Execute predefined analytical query | Correct SQL results displayed |
-| TC-032 | Simulate database connection failure | Error handled without exposing credentials |
+| Test ID | Test Scenario | Verification Method | Actual Result | Status |
+|---|---|---|---|---|
+| TC-017 | Calculate total 24-month revenue | `test_sql_financial_and_inventory_numerical_correctness` | Matches independent CSV sum (`₺104,920,606.76`) | PASS |
+| TC-018 | Calculate historical COGS | `test_sql_financial_and_inventory_numerical_correctness` | Matches historical batch costs (`₺67,502,127.12`) | PASS |
+| TC-019 | Calculate gross profit | `test_sql_financial_and_inventory_numerical_correctness` | Exact Revenue − COGS (`₺37,418,479.64`) | PASS |
+| TC-020 | Calculate gross profit margin | `test_sql_financial_and_inventory_numerical_correctness` | Exact `35.66%` | PASS |
+| TC-021 | Rank products by sales (window `RANK`/`DENSE_RANK`) | `/api/sales` + `database/queries/04_*.sql` | Deterministic rankings verified | PASS |
+| TC-022 | Filter transactions by date range | `/api/overview` (`90D` vs `24M`) + browser QA | `6,548` sales (90D) vs `50,000` sales (24M) | PASS |
+| TC-023 | Identify products without sales (`LEFT JOIN`) | `test_sql_financial_and_inventory_numerical_correctness` + `Q03` | Exact `12` never-sold SKUs detected | PASS |
+| TC-024 | Growth calculation with zero previous revenue | `test_sql_financial_and_inventory_numerical_correctness` (`NULLIF`) | Returns `NULL` safely; zero division prevented | PASS |
+| TC-025 | Calculate physical inventory valuation | `tests/test_database.py`, `database/seed.sql`, `/api/inventory/products` | Matches batch quantities × acquisition costs (`₺18,965,961.72`) | PASS |
+| TC-026 | Evaluate expired vs near-expiry batches | `test_reference_date_consistency`, browser QA (`30d` vs `60d`) | `263` expired, `42` near-expiry (30d) / `52` (60d) as of `2026-11-30` | PASS |
 
-## 6. Security and Reproducibility Tests
+### Application & API Tests
 
-| Test ID | Test Scenario | Expected Result |
-|---|---|---|
-| TC-033 | Inspect Git repository for secrets | No real credentials tracked |
-| TC-034 | Submit SQL injection-like text | Input safely treated as data |
-| TC-035 | Generate synthetic data twice with the same seed and configuration | Equivalent generated datasets |
-| TC-036 | Check synthetic foreign key relationships | No orphan records |
-| TC-037 | Follow documented installation instructions | System reproducible in a clean environment |
-| TC-038 | Inspect generated datasets | No real personal or confidential records |
+| Test ID | Test Scenario | Verification Method | Actual Result | Status |
+|---|---|---|---|---|
+| TC-027 | Start FastAPI + React/Vite web application (ADR-001) | `npm run build` + real browser QA across 11 routes | All 11 modules loaded cleanly (`0` console errors) | PASS |
+| TC-028 | Connect to PostgreSQL via least-privilege roles | `test_runtime_roles_are_not_superusers`, `/api/system-health` | Connected as non-superuser `pharma_app_user` & `pharma_analyst_user` | PASS |
+| TC-029 | Apply interactive filters (date preset, category, near-expiry, AX matrix) | Real browser QA pass 1 & 2 | Live SQL recalculation verified across UI | PASS |
+| TC-030 | Submit invalid form / query inputs | `test_validation_errors_and_fefo_preview` | Returns HTTP `400` / `422` with clear validation detail | PASS |
+| TC-031 | Execute curated read-only SQL query in SQL Lab | `test_sql_lab_enforces_curated_only_and_analyst_role` + browser QA | Runs as `pharma_analyst_user`; rejects unknown query IDs (`404`) | PASS |
+| TC-032 | Safe error handling without exposing credentials | `test_system_health_exposes_zero_secrets`, `backend/utils.py` | Zero credentials present in API/error outputs | PASS |
 
-## 7. Performance Tests
+### Security, Reproducibility & Performance Tests
 
-| Test ID | Test Scenario | Expected Result |
-|---|---|---|
-| TC-039 | Evaluate representative queries using EXPLAIN ANALYZE | Execution plans and timings documented |
-| TC-040 | Compare relevant queries before and after indexing | Measured performance differences documented |
+| Test ID | Test Scenario | Verification Method | Actual Result | Status |
+|---|---|---|---|---|
+| TC-033 | Verify `.env` and secrets are not tracked by Git | `test_env_is_not_tracked_by_git` | `git ls-files .env` returned empty | PASS |
+| TC-034 | Submit SQL injection payload as search text | `test_sql_injection_payload_treated_as_literal_data` | Safely bound as parameter; `1,000` products untouched | PASS |
+| TC-035 | Generate synthetic data twice with Seed 42 | `test_master_data_seed_reproducibility` + SHA-256 checksums | Identical DataFrames and matching SHA-256 digests | PASS |
+| TC-036 | Verify zero orphan foreign keys across dataset | `src.synthetic.validation` (`0` violations) | All referential checks passed | PASS |
+| TC-037 | Clean full SQL schema installation in isolated environment | `test_clean_install_and_declarative_constraints` | All 8 core scripts installed & verified cleanly | PASS |
+| TC-038 | Inspect datasets for patient / confidential PII | `test_synthetic_csv_checksums_and_privacy` | Zero PII or prescription columns exist | PASS |
+| TC-039 | Evaluate representative queries via `EXPLAIN (ANALYZE, BUFFERS)` | `src.analytics.generate_sql_and_benchmarks` | 6 benchmarks recorded in `docs/evidence/performance_benchmarks.md` | PASS |
+| TC-040 | Compare indexed vs sequential-scan query latency | `docs/evidence/performance_benchmarks.md` | Up to `5.30x` speedup on FEFO batch lookup (`0.109 ms` vs `0.578 ms`) | PASS |
 
-## 8. Requirements Traceability
+## 3. Additional Extended Verification (Beyond Baseline Plan)
 
-| Requirement | Business Rule | Verification |
-|---|---|---|
-| FR-001 | BR-001 to BR-005 | TC-001 to TC-004 |
-| FR-003 | BR-006 | TC-006 |
-| FR-015 | BR-021 | TC-007 |
-| FR-016 | BR-019 | TC-008 |
-| FR-017 | BR-020 | TC-018 |
-| FR-020 | BR-022 | TC-011 |
-| FR-024 | BR-030 | TC-013 |
-| FR-027 | BR-033 | TC-017 |
-| FR-028 | BR-035 | TC-019 |
-| NFR-003 | BR-049 | TC-034 |
-| NFR-007 | BR-024 | TC-012 |
-| NFR-014 | BR-050 | TC-035 |
-
-The traceability table will be expanded during implementation to cover the remaining requirements.
-
-## 9. Acceptance Criteria
-
-The core project will be accepted as complete when:
-
-- All mandatory academic requirements have supporting evidence.
-- All implemented high-priority functional requirements have been verified.
-- All critical database integrity and transaction tests pass.
-- SQL analytical results match independently calculated expected results.
-- The application connects to PostgreSQL successfully.
-- Synthetic data generation is reproducible.
-- Installation and usage documentation is complete.
-- Known limitations are documented.
-
-## 10. Test Results
-
-All test cases are currently marked as Not Executed.
-
-Actual test results, execution dates, software versions, and supporting evidence will be recorded during implementation.
-
-No test shall be reported as passed before execution and verification.
+- **Negative cross-table movement & immutability tests:** `test_negative_cross_table_movement_and_immutability_triggers` verified duplicate purchase movements, forged sale movement quantities, and historical `UPDATE`/`DELETE` attempts across all 5 transaction tables are rejected.
+- **`SECURITY DEFINER` non-superuser audit:** `test_security_definer_functions_owned_by_non_superuser_with_safe_search_path` verified all 8 functions are owned by `pharma_tx_owner` (`rolsuper = False`) with `search_path = pg_catalog, public, pg_temp`.
+- **Chronological forecasting leakage check:** `test_abc_xyz_and_forecasting_chronological_integrity` verified strict disjoint Train/Validation/Test splits and confirmed `Seasonal Ridge` (`14.12%` Test WAPE) outperforms Naive (`28.93%`) and 7-Day Seasonal Naive (`17.26%`).

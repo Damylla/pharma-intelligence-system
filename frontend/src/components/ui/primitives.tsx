@@ -248,7 +248,7 @@ export function KpiCard({
           )}
         </div>
         {(sublabel || deltaLabel) && (
-          <p className="mt-2 text-[12px] text-ink-tertiary leading-snug line-clamp-1">
+          <p className="mt-2 text-[12px] text-ink-tertiary leading-relaxed">
             {sublabel ?? deltaLabel}
           </p>
         )}

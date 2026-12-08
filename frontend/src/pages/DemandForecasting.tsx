@@ -221,7 +221,7 @@ export default function DemandForecasting() {
           accent
         />
         <KpiCard
-          label="Test WAPE (Out-of-Sample)"
+          label="Out-of-Sample WAPE"
           value={formatPct(best.test_wape_pct, 2)}
           sublabel={
             data.meta.wape_improvement_vs_seasonal_naive_pts >= 0
@@ -259,7 +259,7 @@ export default function DemandForecasting() {
               Model Backtest / Forecast
             </span>
             <span className="inline-flex items-center gap-1.5">
-              <span className="h-2.5 w-4 rounded bg-brand/25" />
+              <span className="h-2.5 w-4 rounded-sm border border-brand/60 bg-brand/30" />
               80% Interval
             </span>
           </div>

@@ -1,0 +1,189 @@
+{
+  "generated_on": "2026-12-08",
+  "period": {
+    "start": "2024-12-01",
+    "end": "2026-11-30",
+    "months": 24
+  },
+  "basket_stats_try": {
+    "count": 50000,
+    "mean": 2098.41,
+    "median": 1533.48,
+    "std": 1912.82,
+    "min": 51.23,
+    "p25": 689.1,
+    "p75": 2900.43,
+    "max": 18669.26,
+    "mean_units_per_sale": 2.7,
+    "mean_distinct_skus_per_sale": 2.08
+  },
+  "catalog_price_stats_try": {
+    "count": 1000,
+    "active_count": 975,
+    "inactive_count": 25,
+    "mean_current_price": 860.55,
+    "median_current_price": 615.21,
+    "min_current_price": 58.17,
+    "max_current_price": 4207.45
+  },
+  "top_3_categories_by_revenue": [
+    {
+      "category_name": "Dermocosmetics",
+      "transactions": 7676,
+      "units_sold": 10766,
+      "revenue": 19428388.45,
+      "gross_profit": 8409296.88,
+      "margin_pct": 43.28
+    },
+    {
+      "category_name": "Sun Care",
+      "transactions": 7877,
+      "units_sold": 11362,
+      "revenue": 14062869.09,
+      "gross_profit": 5282081.26,
+      "margin_pct": 37.56
+    },
+    {
+      "category_name": "Medical Devices",
+      "transactions": 5424,
+      "units_sold": 7363,
+      "revenue": 12975933.76,
+      "gross_profit": 3692504.2,
+      "margin_pct": 28.46
+    }
+  ],
+  "weekday_avg_transactions": [
+    {
+      "dow": 1,
+      "day_name": "Mon",
+      "avg_tx": 70.63809523809523,
+      "avg_rev": 149367.3045714286
+    },
+    {
+      "dow": 2,
+      "day_name": "Tue",
+      "avg_tx": 68.85576923076923,
+      "avg_rev": 142983.66394230767
+    },
+    {
+      "dow": 3,
+      "day_name": "Wed",
+      "avg_tx": 68.25961538461539,
+      "avg_rev": 142645.03163461538
+    },
+    {
+      "dow": 4,
+      "day_name": "Thu",
+      "avg_tx": 73.4326923076923,
+      "avg_rev": 150963.51750000005
+    },
+    {
+      "dow": 5,
+      "day_name": "Fri",
+      "avg_tx": 79.33653846153847,
+      "avg_rev": 166999.2271153846
+    },
+    {
+      "dow": 6,
+      "day_name": "Sat",
+      "avg_tx": 82.40384615384616,
+      "avg_rev": 174073.25153846157
+    },
+    {
+      "dow": 7,
+      "day_name": "Sun",
+      "avg_tx": 36.80952380952381,
+      "avg_rev": 79618.20800000004
+    }
+  ],
+  "abc_summary": [
+    {
+      "abc_class": "A",
+      "sku_count": 293,
+      "sku_share_pct": 29.3,
+      "total_value": 84011604.97,
+      "value_share_pct": 80.07
+    },
+    {
+      "abc_class": "B",
+      "sku_count": 302,
+      "sku_share_pct": 30.2,
+      "total_value": 15673409.75,
+      "value_share_pct": 14.94
+    },
+    {
+      "abc_class": "C",
+      "sku_count": 405,
+      "sku_share_pct": 40.5,
+      "total_value": 5235592.04,
+      "value_share_pct": 4.99
+    }
+  ],
+  "forecast_leaderboard": [
+    {
+      "model_id": "ridge_calendar_fourier",
+      "model_name": "Seasonal Ridge (Fourier + Weekday)",
+      "family": "Statistical / Linear",
+      "description": "Regularized linear regression on time trend, annual Fourier harmonics, and weekday indicators.",
+      "val_mae": 23.34,
+      "val_rmse": 30.71,
+      "val_wape_pct": 12.16,
+      "test_mae": 27.55,
+      "test_rmse": 34.34,
+      "test_wape_pct": 14.12,
+      "test_bias": 6.69
+    },
+    {
+      "model_id": "ridge_autoregressive",
+      "model_name": "Autoregressive Ridge (Lags + Seasonality)",
+      "family": "Statistical / ML",
+      "description": "Ridge regression combining annual Fourier seasonality, weekday effects, and strictly past lags (1, 7, 14, 28d).",
+      "val_mae": 24.08,
+      "val_rmse": 31.36,
+      "val_wape_pct": 12.55,
+      "test_mae": 28.99,
+      "test_rmse": 35.7,
+      "test_wape_pct": 14.85,
+      "test_bias": 8.4
+    },
+    {
+      "model_id": "hist_gradient_boosting",
+      "model_name": "Gradient Boosted Trees (HGBR)",
+      "family": "Machine Learning",
+      "description": "Tree ensemble capturing non-linear interactions between seasonal calendar terms and past demand lags.",
+      "val_mae": 24.78,
+      "val_rmse": 33.03,
+      "val_wape_pct": 12.92,
+      "test_mae": 26.39,
+      "test_rmse": 34.29,
+      "test_wape_pct": 13.52,
+      "test_bias": -5.76
+    },
+    {
+      "model_id": "seasonal_naive_7d",
+      "model_name": "Seasonal Naive (7-Day)",
+      "family": "Baseline",
+      "description": "Predicts today's demand equals the same weekday one week earlier (y[t-7]).",
+      "val_mae": 33.95,
+      "val_rmse": 42.09,
+      "val_wape_pct": 17.69,
+      "test_mae": 33.68,
+      "test_rmse": 42.35,
+      "test_wape_pct": 17.26,
+      "test_bias": 0.14
+    },
+    {
+      "model_id": "naive_last_day",
+      "model_name": "Naive (Previous Day)",
+      "family": "Baseline",
+      "description": "Predicts today's demand equals yesterday's actual value (y[t-1]).",
+      "val_mae": 60.79,
+      "val_rmse": 79.12,
+      "val_wape_pct": 31.68,
+      "test_mae": 56.46,
+      "test_rmse": 74.53,
+      "test_wape_pct": 28.93,
+      "test_bias": -1.03
+    }
+  ]
+}

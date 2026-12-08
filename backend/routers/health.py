@@ -35,10 +35,21 @@ def get_system_health():
             constraints = clean_rows(
                 conn.execute(
                     text("""
-                        SELECT constraint_type, COUNT(*) AS count
-                        FROM information_schema.table_constraints
-                        WHERE table_schema = 'public'
-                        GROUP BY constraint_type
+                        SELECT
+                            CASE c.contype
+                                WHEN 'p' THEN 'PRIMARY KEY'
+                                WHEN 'f' THEN 'FOREIGN KEY'
+                                WHEN 'u' THEN 'UNIQUE'
+                                WHEN 'c' THEN 'CHECK'
+                                WHEN 'n' THEN 'NOT NULL'
+                                ELSE c.contype::TEXT
+                            END AS constraint_type,
+                            COUNT(*) AS count
+                        FROM pg_constraint c
+                        JOIN pg_class cl ON cl.oid = c.conrelid
+                        JOIN pg_namespace n ON n.oid = cl.relnamespace
+                        WHERE n.nspname = 'public'
+                        GROUP BY c.contype
                         ORDER BY constraint_type
                     """)
                 ).mappings().all()
@@ -47,9 +58,12 @@ def get_system_health():
             triggers_count = int(
                 conn.execute(
                     text("""
-                        SELECT COUNT(DISTINCT trigger_name)
-                        FROM information_schema.triggers
-                        WHERE trigger_schema = 'public'
+                        SELECT COUNT(*)
+                        FROM pg_trigger t
+                        JOIN pg_class cl ON cl.oid = t.tgrelid
+                        JOIN pg_namespace n ON n.oid = cl.relnamespace
+                        WHERE n.nspname = 'public'
+                          AND NOT t.tgisinternal
                     """)
                 ).scalar_one()
             )

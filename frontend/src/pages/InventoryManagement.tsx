@@ -302,29 +302,19 @@ export default function InventoryManagement() {
     },
     { key: "category_name", header: "Category", sortable: true, render: (r) => r.category_name },
     {
-      key: "physical_stock",
-      header: "Physical",
-      align: "right",
-      sortable: true,
-      render: (r) => formatNumber(r.physical_stock),
-    },
-    {
       key: "available_stock",
-      header: "Available (FEFO)",
+      header: "Avail / Phys",
       align: "right",
       sortable: true,
       render: (r) => (
-        <span className={r.available_stock < r.minimum_stock && r.is_active ? "text-semantic-warning font-semibold" : "font-medium"}>
-          {formatNumber(r.available_stock)}
-        </span>
+        <div className="tabular-nums">
+          <span className={r.available_stock < r.minimum_stock && r.is_active ? "text-semantic-warning font-semibold" : "font-medium"}>
+            {formatNumber(r.available_stock)}
+          </span>
+          <span className="text-ink-tertiary"> / {formatNumber(r.physical_stock)}</span>
+          <span className="block text-[10.5px] text-ink-tertiary">Min {formatNumber(r.minimum_stock)}</span>
+        </div>
       ),
-    },
-    {
-      key: "minimum_stock",
-      header: "Min",
-      align: "right",
-      sortable: true,
-      render: (r) => <span className="text-ink-secondary">{formatNumber(r.minimum_stock)}</span>,
     },
     {
       key: "selling_price",
@@ -342,10 +332,10 @@ export default function InventoryManagement() {
     },
     {
       key: "next_fefo_expiry",
-      header: "Next FEFO Expiry",
+      header: "Next FEFO",
       sortable: true,
       render: (r) => (
-        <span className="font-mono text-[12px] text-ink-secondary">
+        <span className="font-mono text-[12px] text-ink-secondary whitespace-nowrap">
           {r.next_fefo_expiry ?? "—"}
         </span>
       ),

@@ -267,6 +267,18 @@ export default function ExpiryStockRisk() {
       <ChartCard
         title="Financial Exposure by Category"
         subtitle={`Acquisition cost (TRY) locked in Expired vs Near-Expiry (≤${nearDays} days) batches as of ${data.meta.reference_date}`}
+        action={
+          <div className="flex items-center gap-4 text-[12px] text-ink-secondary">
+            <span className="inline-flex items-center gap-1.5">
+              <span className="h-2.5 w-2.5 rounded-sm bg-semantic-danger" />
+              Expired
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <span className="h-2.5 w-2.5 rounded-sm bg-semantic-warning" />
+              Near Expiry (≤{nearDays}d)
+            </span>
+          </div>
+        }
       >
         <div className="h-[280px] w-full pt-2">
           <ResponsiveContainer width="100%" height="100%">

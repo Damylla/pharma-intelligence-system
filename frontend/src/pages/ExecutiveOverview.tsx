@@ -436,9 +436,9 @@ export default function ExecutiveOverview() {
       </section>
 
       {/* Row 2: Hero 8-Col Dual-Series Area Chart + 4-Col Signature Business Intelligence Insights Panel */}
-      <section className="grid grid-cols-1 gap-5 lg:grid-cols-12">
+      <section className="grid grid-cols-1 gap-5 lg:grid-cols-12 items-stretch">
         <ChartCard
-          className="lg:col-span-8 flex flex-col justify-between"
+          className="lg:col-span-8 flex flex-col"
           title="Revenue & Gross Profit Trajectory"
           subtitle={`Aggregated by ${meta.granularity === "month" ? "month" : "day"} from PostgreSQL historical transaction snapshots`}
           tooltip="Glacier Blue tracks total sales revenue; Periwinkle tracks actual gross profit after subtracting batch acquisition costs."
@@ -455,9 +455,9 @@ export default function ExecutiveOverview() {
             </div>
           }
         >
-          <div className="h-[310px] w-full pt-2">
-            <ResponsiveContainer width="100%" height="100%">
-              <AreaChart data={data.trend} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
+          <div className="flex-1 min-h-[340px] w-full pt-2">
+            <ResponsiveContainer width="100%" height="100%" minHeight={340}>
+              <AreaChart data={data.trend} margin={{ top: 10, right: 10, left: 0, bottom: 4 }}>
                 <defs>
                   <linearGradient id="revGlacierGrad" x1="0" y1="0" x2="0" y2="1">
                     <stop offset="0%" stopColor="var(--chart-secondary)" stopOpacity={0.34} />
@@ -514,6 +514,25 @@ export default function ExecutiveOverview() {
                 />
               </AreaChart>
             </ResponsiveContainer>
+          </div>
+
+          <div className="mt-4 grid grid-cols-2 gap-3 border-t border-hairline pt-4 sm:grid-cols-4 text-[12px]">
+            <div>
+              <p className="text-ink-tertiary">Historical COGS</p>
+              <p className="mt-0.5 font-semibold text-ink tabular-nums">{formatTRY(kpis.total_cogs, true)}</p>
+            </div>
+            <div>
+              <p className="text-ink-tertiary">Gross Margin</p>
+              <p className="mt-0.5 font-semibold text-semantic-positive tabular-nums">{formatPct(kpis.gross_margin_pct, 2)}</p>
+            </div>
+            <div>
+              <p className="text-ink-tertiary">Units Sold</p>
+              <p className="mt-0.5 font-semibold text-ink tabular-nums">{formatNumber(kpis.units_sold)}</p>
+            </div>
+            <div>
+              <p className="text-ink-tertiary">Avg Basket</p>
+              <p className="mt-0.5 font-semibold text-ink tabular-nums">{formatTRY(kpis.avg_basket_value)}</p>
+            </div>
           </div>
         </ChartCard>
 

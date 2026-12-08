@@ -1,0 +1,342 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>BMB 309 Proje Raporu — Pharma Intelligence System</title>
+  <style>
+    @page { margin: 20mm 18mm; }
+    body {
+      max-width: 880px; margin: 0 auto; padding: 36px 28px;
+      font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      color: #141416; background: #ffffff; line-height: 1.65; font-size: 14px;
+    }
+    .cover {
+      text-align: center; padding: 36px 24px; margin: 16px 0 28px;
+      border: 1px solid #e2e4ec; border-radius: 14px; background: #fafafd;
+      page-break-after: always;
+    }
+    h1 { font-size: 24px; color: #141416; margin-top: 24px; letter-spacing: -0.02em; }
+    h2 { font-size: 18px; color: #2b3a99; border-bottom: 1px solid #e5e7ef; padding-bottom: 6px; margin-top: 30px; page-break-after: avoid; }
+    h3 { font-size: 15px; color: #1d1d22; margin-top: 20px; page-break-after: avoid; }
+    h4 { font-size: 13.5px; color: #3849b8; margin-top: 16px; }
+    p { margin: 10px 0; }
+    ul, ol { margin: 10px 0 14px 22px; }
+    li { margin: 4px 0; }
+    table { width: 100%; border-collapse: collapse; margin: 14px 0 20px; font-size: 12.5px; page-break-inside: avoid; }
+    th, td { border: 1px solid #dfe2ec; padding: 7px 10px; text-align: left; }
+    th { background: #f3f5fb; font-weight: 600; color: #1d1d22; }
+    code { font-family: "JetBrains Mono", Consolas, monospace; font-size: 12px; background: #f2f4fa; padding: 1px 5px; border-radius: 4px; color: #2b3a99; }
+    pre { background: #16171b; color: #f5f5f7; padding: 14px 16px; border-radius: 10px; overflow-x: auto; font-size: 11.5px; line-height: 1.5; page-break-inside: avoid; }
+    pre code { background: none; color: inherit; padding: 0; }
+    blockquote { border-left: 3px solid #4f63df; background: #f6f7fd; padding: 10px 14px; margin: 14px 0; border-radius: 0 8px 8px 0; color: #34343c; }
+    figure { margin: 18px 0 8px; text-align: center; page-break-inside: avoid; }
+    figure img { max-width: 100%; border: 1px solid #e2e4ec; border-radius: 10px; box-shadow: 0 2px 10px rgba(0,0,0,.05); }
+    hr { border: none; border-top: 1px solid #e5e7ef; margin: 22px 0; }
+    a { color: #3849b8; text-decoration: none; }
+  </style>
+</head>
+<body>
+<h1>BMB 309 — VERİTABANI YÖNETİMİ DÖNEM PROJESİ RAPORU</h1>
+<hr />
+<div class="cover">
+<p><strong>[ÜNİVERSİTE ADI]</strong></p>
+<p><strong>[FAKÜLTE / BÖLÜM ADI]</strong></p>
+<p><strong>BMB 309 — VERİTABANI YÖNETİMİ</strong></p>
+<h1>PHARMA INTELLIGENCE SYSTEM</h1>
+<h3>İlişkisel Veritabanı Tabanlı Eczane Stok, Satış Analitiği, FEFO İşlem Yönetimi ve Karar Destek Sistemi</h3>
+<p><strong>Grup Üyeleri ve Öğrenci Numaraları:</strong></p>
+<ul>
+<li><code>[Öğrenci 1 Adı Soyadı]</code> — <code>[Öğrenci 1 Numarası]</code></li>
+<li><code>[Öğrenci 2 Adı Soyadı]</code> — <code>[Öğrenci 2 Numarası]</code></li>
+<li><code>[Öğrenci 3 Adı Soyadı]</code> — <code>[Öğrenci 3 Numarası]</code> <em>(gerektiği kadar güncelleyiniz)</em></li>
+</ul>
+<p><strong>Ders Sorumlusu:</strong> <code>[Öğretim Üyesi Ünvanı ve Adı Soyadı]</code></p>
+<p><strong>Akademik Dönem / Teslim Tarihi:</strong> <code>[Akademik Yıl / Dönem]</code> — <code>2026-12-08</code></p>
+</div>
+<hr />
+<h2>İçindekiler</h2>
+<ol>
+<li><a href="#1-giriş-problem-tanımı-ve-proje-amaçları">Giriş, Problem Tanımı ve Proje Amaçları</a></li>
+<li><a href="#2-literatür-taraması-ve-teknolojik-altyapı">Literatür Taraması ve Teknolojik Altyapı</a></li>
+<li><a href="#3-yöntem-ve-sistem-tasarımı">Yöntem ve Sistem Tasarımı</a></li>
+</ol>
+<ul>
+<li><a href="#31-veri-kaynağı-ve-sentetik-veri-mühendisliği">3.1 Veri Kaynağı ve Sentetik Veri Mühendisliği</a></li>
+<li><a href="#32-ilişkisel-veritabanı-modeli-ve-varlık-ilişki-er-diyagramı">3.2 İlişkisel Veritabanı Modeli ve Varlık-İlişki (ER) Diyagramı</a></li>
+<li><a href="#33-normalizasyon-1nf-2nf-3nf-ve-kontrollü-tekrar">3.3 Normalizasyon (1NF, 2NF, 3NF) ve Kontrollü Tekrar</a></li>
+<li><a href="#34-birincil-anahtarlar-yabancı-anahtarlar-kısıtlar-ve-indeksleme">3.4 Birincil Anahtarlar, Yabancı Anahtarlar, Kısıtlar ve İndeksleme</a></li>
+<li><a href="#35-atomik-işlemler-fefo-tahsisi-eşzamanlılık-ve-güvenlik-mimarisi">3.5 Atomik İşlemler, FEFO Tahsisi, Eşzamanlılık ve Güvenlik Mimarisi</a></li>
+<li><a href="#36-uygulama-mimarisi-ve-ileri-analitik-yöntemler">3.6 Uygulama Mimarisi ve İleri Analitik Yöntemler</a></li>
+</ul>
+<ol>
+<li><a href="#4-somut-proje-çıktıları-sql-sorguları-ve-doğrulama-sonuçları">Somut Proje Çıktıları, SQL Sorguları ve Doğrulama Sonuçları</a></li>
+</ol>
+<ul>
+<li><a href="#41-veritabanı-yükleme-ve-bütünlük-doğrulama-çıktıları">4.1 Veritabanı Yükleme ve Bütünlük Doğrulama Çıktıları</a></li>
+<li><a href="#42-açıklamalı-sql-sorguları-ve-gerçek-postgresql-sonuçları">4.2 Açıklamalı SQL Sorguları ve Gerçek PostgreSQL Sonuçları</a></li>
+<li><a href="#43-sorgu-performans-analizi-explain-analyze-ve-indeks-değerlendirmesi">4.3 Sorgu Performans Analizi (<code>EXPLAIN ANALYZE</code>) ve İndeks Değerlendirmesi</a></li>
+<li><a href="#44-keşifsel-veri-analizi-abcxyz-ve-talep-tahmini-bulguları">4.4 Keşifsel Veri Analizi, ABC/XYZ ve Talep Tahmini Bulguları</a></li>
+<li><a href="#45-çalışan-uygulama-arayüzü-ve-gerçek-tarayıcı-ekran-görüntüleri">4.5 Çalışan Uygulama Arayüzü ve Gerçek Tarayıcı Ekran Görüntüleri</a></li>
+<li><a href="#46-otomatik-test-paketi-sonuçları">4.6 Otomatik Test Paketi Sonuçları</a></li>
+</ul>
+<ol>
+<li><a href="#5-tartışma-kısıtlar-gelecek-çalışmalar-ve-sonuç">Tartışma, Kısıtlar, Gelecek Çalışmalar ve Sonuç</a></li>
+<li><a href="#6-kaynakça">Kaynakça</a></li>
+<li><a href="#7-ekler-ve-yapay-zekâ-kullanım-beyanı">Ekler ve Yapay Zekâ Kullanım Beyanı</a></li>
+</ol>
+<hr />
+<h2>1. Giriş, Problem Tanımı ve Proje Amaçları</h2>
+<h3>1.1 Gerçek Dünya Problemi</h3>
+<p>Eczaneler; yüzlerce ürün çeşidi, mevsimsel olarak dalgalanan müşteri talebi, farklı tedarikçi satın alma maliyetleri, parti (lot) bazlı son kullanma tarihleri ve sürekli stok hareketleri gibi birbiriyle sıkı biçimde ilişkili operasyonel süreçleri aynı anda yönetmek zorundadır. Bütünleşik ve kısıtlarla güvence altına alınmış bir ilişkisel veritabanı bulunmadığında şu temel sorunlar ortaya çıkmaktadır:</p>
+<ul>
+<li><strong>Son Kullanma Tarihi Kayıpları:</strong> Önce süresi dolacak partilerin satışa önceliklendirilmemesi (FEFO eksikliği) nedeniyle raf ömrü geçen ürünlerin satılamaz hâle gelmesi ve sermaye kaybı oluşması.</li>
+<li><strong>Stok Uyumsuzluğu ve Aşırı Satış:</strong> Eşzamanlı satış işlemlerinde stok kilitleme uygulanmaması sonucu negatif stok veya tutarsız envanter bakiyelerinin ortaya çıkması.</li>
+<li><strong>Tarihsel Kârlılık Hatası:</strong> Güncel katalog satış veya alış fiyatlarının geçmiş işlemlere yansıtılması sonucu tarihsel brüt kâr ve marj hesaplamalarının bozulması.</li>
+<li><strong>Karar Desteği Eksikliği:</strong> Yavaş hareket eden stokların, kritik düşük stoklu ürünlerin, kategori bazlı marj sürücülerinin ve aynı ürün için farklı tedarikçilerdeki birim maliyet farklarının zamanında fark edilememesi.</li>
+</ul>
+<h3>1.2 Proje Amaçları ve Kapsamı</h3>
+<p><strong>Pharma Intelligence System</strong>, PostgreSQL 18.7 merkezli, 3NF ilişkisel veritabanı mühendisliğini modern bir karar destek web uygulamasıyla birleştiren uçtan uca bir sistemdir. Temel amaçlar şunlardır:</p>
+<ol>
+<li>Üçüncü Normal Form (3NF) ilkelerine uygun, 10 tablolu ilişkisel bir eczane veritabanı tasarlamak ve tüm birincil/yabancı anahtarlar ile iş kurallarını veritabanı katmanında zorunlu kılmak.</li>
+<li>Satın alma ve çok ürünlü satış işlemlerini atomik veritabanı işlemleri (transaction), <strong>FEFO (First Expiry, First Out)</strong> parti tahsisi, satır düzeyinde kilitleme (<code>FOR UPDATE</code>) ve değişmez tarihsel kayıt tetikleyicileriyle yönetmek.</li>
+<li>Tekrarlanabilir (seed=42) 24 aylık sentetik eczane operasyon verisi (<code>1.000</code> ürün, <code>50.000</code> satış) üretip veritabanı bütünlük mekanizmalarını atlamadan kronolojik olarak yüklemek.</li>
+<li>Gelişmiş SQL analitiği (<code>JOIN</code>, <code>LEFT JOIN</code>, <code>GROUP BY</code>, <code>HAVING</code>, alt sorgular, CTE, pencere fonksiyonları, görünümler, indeksler ve <code>EXPLAIN ANALYZE</code>), ABC/XYZ envanter sınıflandırması ve zaman serisi talep tahmini sunmak.</li>
+<li>Teknik bilgisi olmayan bir eczane sahibinin dahi rahatlıkla kullanabileceği, sezgisel, yüksek kontrastlı ve responsive bir karar destek arayüzü geliştirmek.</li>
+</ol>
+<p><strong>Kapsam Dışı Tutulan Alanlar (Gizlilik ve Etik Sınırı):</strong> Sistem akademik bir prototiptir; gerçek hasta kayıtları, T.C. kimlik numaraları, reçete bilgileri, tıbbi tanı/ilaç etkileşimi önerileri, vergi/SGK geri ödeme muhasebesi ve gerçek eczane ticari verileri kesinlikle kapsam dışındadır.</p>
+<hr />
+<h2>2. Literatür Taraması ve Teknolojik Altyapı</h2>
+<h3>2.1 Veritabanı Teknolojisi Seçimi ve Karşılaştırması</h3>
+<p>Eczane envanteri ve satış operasyonları; açık şema kuralları, katı referans bütünlüğü, ACID işlem garantileri, eşzamanlı yazma kontrolü ve karmaşık analitik toplulaştırmalar gerektirir. Tablo 1 proje kapsamında değerlendirilen veritabanı alternatiflerini özetlemektedir.</p>
+<p><strong>Tablo 1.</strong> Veritabanı Yönetim Sistemi Teknolojilerinin Karşılaştırması</p>
+<table><thead><tr><th>Kriter</th><th>PostgreSQL 18.7 (Seçilen)</th><th>SQLite</th><th>Neo4j (Graf VTYS)</th></tr></thead><tbody>
+<tr><td>Veri Modeli</td><td>İlişkisel (SQL, 3NF)</td><td>İlişkisel (Gömülü)</td><td>Graf (Düğüm-Kenar)</td></tr>
+<tr><td>Eşzamanlı Yazma &amp; Kilitleme</td><td>MVCC + Satır düzeyi <code>FOR UPDATE</code> [2]</td><td>Dosya düzeyi sınırlı kilitleme</td><td>İşlem destekli ancak ilişkisel raporlama ikincil</td></tr>
+<tr><td>Sunucu Tabanlı RBAC &amp; Güvenlik</td><td>Ayrıntılı rol, <code>SECURITY DEFINER</code>, şema izinleri [1]</td><td>Yerleşik kullanıcı/rol modeli yok</td><td>Rol tabanlı erişim mevcut</td></tr>
+<tr><td>İleri SQL Analitiği</td><td>CTE, pencere fonksiyonları, kısmi indeksler, <code>EXPLAIN ANALYZE</code> [1]</td><td>Temel analitik destek</td><td>Cypher dili (ders odağı SQL dışı)</td></tr>
+<tr><td>Proje Uygunluğu</td><td>BMB 309 gereksinimleri ve eşzamanlı stok yönetimi için en uygun</td><td>Çok kullanıcılı kilit testleri için yetersiz</td><td>Eczane işlem/muhasebe modeli için gereksiz karmaşıklık</td></tr>
+</tbody></table>
+<h3>2.2 Farmasötik Envanter Yönetimi, FEFO ve ABC/XYZ Yaklaşımı</h3>
+<p>Dünya Sağlık Örgütü (WHO) depo ve stok yönetimi kılavuzları, farmasötik ürünlerde parti (lot) takibini ve son kullanma tarihine göre rotasyonu (FEFO — First Expiry, First Out) kritik bir operasyonel ilke olarak tanımlamaktadır [3]. Akademik literatürde ise hastane ve eczane envanter yönetiminde maliyet ve tüketim önceliklendirmesi için ABC-VEN matrisi yaygın biçimde incelenmiştir. Dessie Sevk Hastanesi üzerinde yürütülen çalışma (2020) geçmiş harcama verileriyle ABC-VEN sınıflandırmasının envanter kontrolündeki rolünü ortaya koymuş [4], yedi yıllık üçüncü basamak hastane verisini inceleyen güncel çalışma (2024) ise ABC-VEN analizinin envanter israfını azaltma stratejilerindeki önemini değerlendirmiştir [5].</p>
+<p>Bu projede klinik VEN sınıflandırması (ilaçların hayatiyet düzeyi tıbbi uzmanlık gerektirdiğinden) kapsam dışı bırakılmış; bunun yerine finansal değer önemini ölçen <strong>ABC</strong> analizi (<code>%80 / %15 / %5</code> kümülatif eşikler) ile aylık talep değişkenliğini (Varyasyon Katsayısı, <code>CV = σ / μ</code>) ölçen <strong>XYZ</strong> analizi birleştirilerek yapılandırılabilir 9 hücreli <strong>ABC × XYZ</strong> karar matrisi geliştirilmiştir.</p>
+<h3>2.3 Uygulama ve Analitik Teknoloji Yığını</h3>
+<p>Erken planlama aşamasında (Faz 01–02) Streamlit prototipi düşünülmüş olsa da (<code>app.py</code> boş bırakılmıştı), üst düzey kullanıcı deneyimi, katı API ayrımı, en az yetkili veritabanı bağlantı havuzları ve modern erişilebilirlik standartları nedeniyle uygulama katmanı <strong>FastAPI + SQLAlchemy 2.1 + Pydantic 2.14</strong> arka ucu [7] ve <strong>React 18 + TypeScript + Vite + Tailwind CSS + Recharts</strong> ön yüzü [8] ile hayata geçirilmiştir (Mimari Karar Kaydı: <code>ADR-001</code> ve <code>ADR-006</code>). Tüm analitik modeller <strong>Pandas, NumPy ve Scikit-learn</strong> [9] üzerinde geliştirilmiş; temel iş metriklerinin tamamı PostgreSQL sorgularına bağlı tutulmuştur.</p>
+<hr />
+<h2>3. Yöntem ve Sistem Tasarımı</h2>
+<h3>3.1 Veri Kaynağı ve Sentetik Veri Mühendisliği</h3>
+<p>Projede hiçbir gerçek hasta veya eczane verisi kullanılmamış; <code>src/synthetic/</code> paketi aracılığıyla tamamen deterministik (<code>RANDOM_SEED = 42</code>, saat dilimi <code>Europe/Istanbul</code>, para birimi <code>TRY</code>) <strong>24 aylık</strong> (<code>2024-12-01</code> – <code>2026-11-30</code>) sentetik operasyon veri seti üretilmiştir.</p>
+<ul>
+<li><strong>Üretilen Ana Varlıklar:</strong> <code>15</code> kategori, <code>30</code> üretici, <code>10</code> tedarikçi, <code>1.000</code> ürün.</li>
+<li><strong>Simülasyon Özelliklerinin Ayrıştırılması:</strong> <code>base_unit_cost</code>, <code>target_margin</code>, <code>popularity</code> ve <code>preferred_supplier_id</code> alanları yalnızca simülasyon dosyasında (<code>products_simulation_features.csv</code>) tutulmuş; PostgreSQL <code>products</code> tablosuna kesinlikle aktarılma­mıştır (<code>products_db.csv</code>).</li>
+<li><strong>Varsayımsal Davranış Modellemesi:</strong> Log-normal ürün popülerliği dağılımı, kategori bazlı mevsimsellik (kış aylarında <em>Cold &amp; Flu</em>, yaz aylarında <em>Sun Care</em> artışı), haftanın günü etkileri (Cuma-Cumartesi yüksek, Pazar düşük), 1–5 ürünlü sepetler ve kategori birlikte-satın-alma eğilimleri, 7 dönemlik çeyreklik fiyat/maliyet revizyonu (<code>6.984</code> fiyat güncellemesi), <code>25</code> ürünün pasifleştirilmesi, <code>12</code> hiç satılmayan ürün ve gerçekçi son kullanma tarihi / düşük stok senaryoları modellenmiştir.</li>
+<li><strong>Bütünlük Atlanmadan Kronolojik Yükleme:</strong> <code>src/synthetic/loader.py</code>, sentetik kimlikleri PostgreSQL <code>IDENTITY</code> anahtarlarına dinamik olarak eşlemiş ve tüm <code>1.535</code> satın alma, <code>7.009</code> ürün olayı ve <code>50.000</code> satışı doğrudan PostgreSQL&#x27;in <code>register_purchase()</code>, <code>UPDATE products</code> ve <code>register_sale()</code> fonksiyonları üzerinden kronolojik sırayla <code>93.31</code> saniyede yüklemiştir.</li>
+</ul>
+<blockquote><strong>Önemli Akademik Beyan:</strong> Tüm fiyat, kâr marjı, mevsimsellik ve talep dağılımları doğrulanmış gerçek eczane istatistikleri değil, yalnızca akademik ve portföy gösterimi amaçlı açıkça tanımlanmış <strong>varsayımsal sentetik modelleme kabulleridir</strong>.</blockquote>
+<h3>3.2 İlişkisel Veritabanı Modeli ve Varlık-İlişki (ER) Diyagramı</h3>
+<p>Veritabanı, eczane operasyonlarının tamamını kapsayan <strong>10 ilişkisel tablo</strong> üzerine kuruludur. Şekil 1, PostgreSQL 18.7 şemasından üretilen güncel Varlık-İlişki (ER) diyagramını göstermektedir.</p>
+<figure><img src="../docs/er_diagram.png" alt="Şekil 1: İlişkisel Varlık-İlişki (ER) Diyagramı" /></figure>
+<p><em>Şekil 1. Pharma Intelligence System 10 Tablolu İlişkisel Varlık-İlişki (ER) Diyagramı (<code>docs/er_diagram.png</code>).</em></p>
+<p><strong>Tablo 2.</strong> İlişkisel Tablolar, Birincil Anahtarlar ve Temel Sorumlulukları</p>
+<table><thead><tr><th>#</th><th>Tablo Adı</th><th>Birincil Anahtar</th><th>Yabancı Anahtarlar (<code>ON DELETE RESTRICT</code>)</th><th>İşlevsel Amaç</th></tr></thead><tbody>
+<tr><td>1</td><td><code>categories</code></td><td><code>category_id</code></td><td>—</td><td>Ürün kategorileri (<code>UNIQUE category_name</code>)</td></tr>
+<tr><td>2</td><td><code>manufacturers</code></td><td><code>manufacturer_id</code></td><td>—</td><td>Üretici firmalar (<code>UNIQUE manufacturer_name</code>)</td></tr>
+<tr><td>3</td><td><code>suppliers</code></td><td><code>supplier_id</code></td><td>—</td><td>Tedarikçiler (<code>UNIQUE supplier_name</code>)</td></tr>
+<tr><td>4</td><td><code>products</code></td><td><code>product_id</code></td><td><code>category_id</code>, <code>manufacturer_id</code></td><td>Ürün ana kataloğu, güncel fiyat, minimum stok, aktiflik</td></tr>
+<tr><td>5</td><td><code>purchases</code></td><td><code>purchase_id</code></td><td><code>supplier_id</code></td><td>Satın alma başlık kayıtları (<code>purchased_at</code>)</td></tr>
+<tr><td>6</td><td><code>purchase_items</code></td><td><code>purchase_item_id</code></td><td><code>purchase_id</code>, <code>product_id</code></td><td>Alınan parti detayları (<code>lot_number</code>, <code>expiry_date</code>, <code>unit_cost</code>)</td></tr>
+<tr><td>7</td><td><code>inventory_batches</code></td><td><code>batch_id</code></td><td><code>purchase_item_id</code> (<code>UNIQUE</code>, 1:1)</td><td>Her partinin mevcut fiziksel stok bakiyesi (<code>quantity_on_hand</code>)</td></tr>
+<tr><td>8</td><td><code>sales</code></td><td><code>sale_id</code></td><td>—</td><td>Satış başlık kayıtları (<code>sold_at</code>)</td></tr>
+<tr><td>9</td><td><code>sale_items</code></td><td><code>sale_item_id</code></td><td><code>sale_id</code>, <code>batch_id</code></td><td>Parti bazlı satış satırları; tarihsel <code>unit_price</code> ve <code>unit_cost</code></td></tr>
+<tr><td>10</td><td><code>stock_movements</code></td><td><code>movement_id</code></td><td><code>batch_id</code>, <code>sale_item_id</code> (<code>UNIQUE</code>), bileşik <code>(sale_item_id, batch_id)</code></td><td>Değişmez stok hareket defteri (<code>PURCHASE</code> / <code>SALE</code>)</td></tr>
+</tbody></table>
+<h3>3.3 Normalizasyon (1NF, 2NF, 3NF) ve Kontrollü Tekrar</h3>
+<ul>
+<li><strong>Birinci Normal Form (1NF):</strong> Tüm sütunlar atomik değerler içerir; tekrarlayan ürün/parti grupları ayrı satır tablolarına (<code>purchase_items</code>, <code>sale_items</code>) ayrılmıştır.</li>
+<li><strong>İkinci Normal Form (2NF):</strong> İşlem başlıkları (<code>purchases</code>, <code>sales</code>) ile işlem kalemleri (<code>purchase_items</code>, <code>sale_items</code>) ayrılmış, kısmi anahtar bağımlılıkları ortadan kaldırılmıştır.</li>
+<li><strong>Üçüncü Normal Form (3NF):</strong> <code>categories</code>, <code>manufacturers</code> ve <code>suppliers</code> bağımsız tablolara taşınarak geçişli bağımlılıklar giderilmiştir. Ciro, satılan malın maliyeti (SMM/COGS), brüt kâr, brüt kâr marjı ve envanter değeri saklanmak yerine SQL görünümleri ve sorgularıyla hesaplanır.</li>
+<li><strong>Kontrollü Operasyonel Tekrar:</strong> <code>inventory_batches.quantity_on_hand</code> sütunu, <code>stock_movements</code> toplamından türetilebilmesine karşın eşzamanlı satış kilitleme performansı için bilinçli olarak tutulmuş; tutarlılığı atomik tetikleyiciler ve <code>vw_stock_reconciliation</code> mutabakat görünümü ile güvence altına alınmıştır. Benzer şekilde <code>sale_items.unit_price</code> ve <code>sale_items.unit_cost</code> alanları, tarihsel finansal analiz doğruluğu (BR-020 / BR-041) için anlık görüntü olarak saklanır.</li>
+</ul>
+<h3>3.4 Birincil Anahtarlar, Yabancı Anahtarlar, Kısıtlar ve İndeksleme</h3>
+<p>PostgreSQL 18.7 sistem kataloglarından (<code>pg_constraint</code>, <code>pg_indexes</code>, <code>pg_trigger</code>) doğrulanan yapısal bütünlük katmanı şunları içerir:</p>
+<ul>
+<li><strong>84 Kısıt:</strong> <code>10</code> PRIMARY KEY, <code>11</code> FOREIGN KEY (tümü <code>ON DELETE RESTRICT</code>), <code>7</code> UNIQUE (bileşik <code>uq_sale_item_batch</code> dâhil), ve <code>56</code> CHECK / NOT NULL kısıtı (negatif fiyat/stok yasağı, boş metin yasağı, <code>PURCHASE</code>/<code>SALE</code> hareket işareti doğrulaması).</li>
+<li><strong>31 İndeks:</strong> Kısıt indekslerine ek olarak 13 manuel B-tree ve kısmi indeks (<code>idx_purchase_items_product_expiry</code>, <code>idx_available_inventory WHERE quantity_on_hand &gt; 0</code>, <code>idx_sales_date</code>, <code>idx_sale_items_batch</code>, <code>uq_batch_purchase_movement</code> vb.).</li>
+<li><strong>9 Tetikleyici:</strong> Satın alma sonrası otomatik parti ve hareket oluşturma (<code>trg_purchase_inventory</code>), satış öncesi kilit/kronoloji/aktiflik/SKT/stok doğrulama (<code>trg_validate_sale_inventory</code>), satış sonrası stok düşme ve hareket kaydı (<code>trg_process_sale_inventory</code>), çapraz tablo hareket doğrulama (<code>trg_validate_stock_movement</code>) ve 5 işlem tablosunda tarihsel <code>UPDATE/DELETE</code> engelleyen koruma tetikleyicileri.</li>
+</ul>
+<h3>3.5 Atomik İşlemler, FEFO Tahsisi, Eşzamanlılık ve Güvenlik Mimarisi</h3>
+<ul>
+<li><strong>FEFO ve Eşzamanlılık Kontrolü:</strong> <code>register_sale(p_items, p_sold_at)</code> fonksiyonu ürünleri deterministik <code>product_id</code> sırasıyla işleyerek kilitlenme (deadlock) riskini azaltır; uygun partileri <code>ORDER BY pi.expiry_date, ib.batch_id FOR UPDATE OF ib</code> ile kilitler, süresi geçmiş (<code>expiry_date &lt; sale_date</code>) veya satın alma tarihinden önceki partileri eler ve yetersiz stokta tüm çok ürünlü işlemi atomik olarak geri alır (<code>ROLLBACK</code>).</li>
+<li><strong>En Az Yetki (Least-Privilege) Güvenlik Mimarisi (<code>ADR-003</code>):</strong> Rutin uygulama hiçbir zaman <code>postgres</code> süper kullanıcısını kullanmaz:</li>
+<li><code>pharma_tx_owner</code> (<code>NOLOGIN</code>, süper kullanıcı <strong>değil</strong>): Tüm <code>8</code> adet <code>SECURITY DEFINER</code> fonksiyonun (<code>register_purchase</code>, <code>register_sale</code> ve 6 denetimli ana-veri CRUD fonksiyonu) sahibidir; tümünde <code>search_path = pg_catalog, public, pg_temp</code> sabitlenmiştir.</li>
+<li><code>pharma_app_user</code> (<code>LOGIN</code>, <code>pharma_app</code> üyesi, süper kullanıcı <strong>değil</strong>): FastAPI operasyonel uçları bu rolle bağlanır; hiçbir tabloda doğrudan <code>INSERT/UPDATE/DELETE</code> yetkisi yoktur, tüm yazma işlemleri yalnızca denetimli veritabanı fonksiyonları üzerinden geçer.</li>
+<li><code>pharma_analyst_user</code> (<code>LOGIN</code>, <code>pharma_analyst</code> üyesi, süper kullanıcı <strong>değil</strong>): SQL Analytics Lab yalnızca bu salt-okunur rolle ve <code>SET TRANSACTION READ ONLY</code> içinde tanımlı sorgu kimliklerini çalıştırır; serbest kullanıcı SQL&#x27;i kesinlikle kabul edilmez.</li>
+</ul>
+<h3>3.6 Uygulama Mimarisi ve İleri Analitik Yöntemler</h3>
+<ul>
+<li><strong>Zaman Tutarlılığı (<code>ADR-005</code>):</strong> Sentetik veri seti <code>2026-11-30</code> tarihinde sonlandığından, arayüz ve API <strong>Simülasyon Referans Tarihi (<code>2026-11-30</code>)</strong> ile <strong>Canlı Operasyon Tarihi (Bugün, <code>Europe/Istanbul</code>)</strong> kavramlarını açıkça ayırmaktadır.</li>
+<li><strong>Talep Tahmini Metodolojisi:</strong> Veri sızıntısını (data leakage) önlemek için rastgele bölme yerine katı kronolojik ayrım uygulanmıştır: <strong>Eğitim</strong> (<code>2024-12-01</code> – <code>2026-05-31</code>, 18 ay), <strong>Doğrulama</strong> (<code>2026-06-01</code> – <code>2026-08-31</code>, 3 ay — model seçimi) ve <strong>Test</strong> (<code>2026-09-01</code> – <code>2026-11-30</code>, 3 ay — dokunulmamış örneklem dışı değerlendirme). Gecikme özellikleri yalnızca geçmiş gözlemleri (<code>t-1, t-7, t-14, t-28</code>) kullanır; performans MAE, RMSE ve sıfıra yakın günlük değerlerde kararlı kalan <strong>WAPE</strong> ile ölçülür; belirsizlik, test kalıntılarının ampirik %10–%90 yüzdeliklerinden üretilen <strong>%80 tahmin aralığı</strong> ile sunulur.</li>
+</ul>
+<hr />
+<h2>4. Somut Proje Çıktıları, SQL Sorguları ve Doğrulama Sonuçları</h2>
+<h3>4.1 Veritabanı Yükleme ve Bütünlük Doğrulama Çıktıları</h3>
+<p>Tablo 3, kronolojik yükleme sonrasında PostgreSQL 18.7 üzerinden <code>src.synthetic.loader --verify-only</code> ile doğrulanan gerçek kayıt sayılarını ve finansal mutabakatı göstermektedir.</p>
+<p><strong>Tablo 3.</strong> Yüklenen Veritabanı Kayıt Sayıları ve Bütünlük Doğrulaması (<code>2026-12-08</code>)</p>
+<table><thead><tr><th>Tablo / Kontrol</th><th>Doğrulanan Değer</th><th>Durum</th></tr></thead><tbody>
+<tr><td><code>categories</code> / <code>manufacturers</code> / <code>suppliers</code></td><td><code>15</code> / <code>30</code> / <code>10</code></td><td>PASS</td></tr>
+<tr><td><code>products</code> (Aktif / Pasif)</td><td><code>1.000</code> (<code>975</code> aktif / <code>25</code> pasif)</td><td>PASS</td></tr>
+<tr><td><code>purchases</code> / <code>purchase_items</code> / <code>inventory_batches</code></td><td><code>1.535</code> / <code>3.643</code> / <code>3.643</code></td><td>PASS</td></tr>
+<tr><td><code>sales</code> / <code>sale_items</code> / <code>stock_movements</code></td><td><code>50.000</code> / <code>104.215</code> / <code>107.858</code></td><td>PASS</td></tr>
+<tr><td>24 Aylık Toplam Ciro (<code>TRY</code>)</td><td><code>104.920.606,76</code></td><td>Simülatör ile birebir eşleşme</td></tr>
+<tr><td>24 Aylık Tarihsel SMM / COGS (<code>TRY</code>)</td><td><code>67.502.127,12</code></td><td>Simülatör ile birebir eşleşme</td></tr>
+<tr><td>24 Aylık Brüt Kâr (<code>TRY</code>) ve Brüt Marj</td><td><code>37.418.479,64</code> (<code>%35,66</code>)</td><td>Simülatör ile birebir eşleşme</td></tr>
+<tr><td>11 Bütünlük, Kronoloji, SKT ve Mutabakat Kontrolü</td><td><strong><code>0</code> ihlal (<code>0</code> stok sapması)</strong></td><td><strong>PASS</strong></td></tr>
+</tbody></table>
+<h3>4.2 Açıklamalı SQL Sorguları ve Gerçek PostgreSQL Sonuçları</h3>
+<p><code>database/queries/</code> klasöründe yer alan 11 küratörlü sorgudan temsilî örnekler aşağıda açıklanmıştır:</p>
+<h4>Örnek Sorgu 1 (<code>Q01</code> — Çoklu <code>INNER JOIN</code>, <code>GROUP BY</code>, <code>HAVING</code> ve Pencere Fonksiyonu)</h4>
+<pre><code>SELECT
+    c.category_name,
+    COUNT(DISTINCT s.sale_id) AS transactions,
+    SUM(si.quantity) AS units_sold,
+    SUM(si.quantity * si.unit_price)::NUMERIC(16,2) AS revenue_try,
+    SUM(si.quantity * si.unit_cost)::NUMERIC(16,2) AS cogs_try,
+    SUM(si.quantity * (si.unit_price - si.unit_cost))::NUMERIC(16,2) AS gross_profit_try,
+    ROUND(SUM(si.quantity * (si.unit_price - si.unit_cost))
+          / NULLIF(SUM(si.quantity * si.unit_price), 0) * 100, 2) AS gross_margin_pct,
+    ROUND(SUM(si.quantity * si.unit_price)
+          / NULLIF(SUM(SUM(si.quantity * si.unit_price)) OVER (), 0) * 100, 2) AS revenue_share_pct
+FROM sale_items si
+INNER JOIN sales s ON si.sale_id = s.sale_id
+INNER JOIN inventory_batches ib ON si.batch_id = ib.batch_id
+INNER JOIN purchase_items pi ON ib.purchase_item_id = pi.purchase_item_id
+INNER JOIN products p ON pi.product_id = p.product_id
+INNER JOIN categories c ON p.category_id = c.category_id
+GROUP BY c.category_name
+HAVING SUM(si.quantity * si.unit_price) &gt; 0
+ORDER BY gross_profit_try DESC;</code></pre>
+<p><strong>Açıklama:</strong> Altı normalize tabloyu birleştirerek her kategorinin tarihsel satış fiyatı ve tarihsel parti maliyetinden gerçek brüt kârını, marjını ve pencere fonksiyonuyla (<code>OVER ()</code>) toplam ciro payını hesaplar. <code>pharma_analyst_user</code> ile çalıştırıldığında 15 kategori döndürür; <em>Dermocosmetics</em> en yüksek ciro ve brüt kâr payına (<code>~%43,9</code> brüt marj) sahiptir.</p>
+<h4>Örnek Sorgu 2 (<code>Q02</code> — CTE, Analitik Görünüm ve <code>LAG()</code> Pencere Fonksiyonu)</h4>
+<pre><code>WITH monthly AS (
+    SELECT TO_CHAR(DATE_TRUNC(&#x27;month&#x27;, sale_date), &#x27;YYYY-MM&#x27;) AS month,
+           SUM(total_revenue)::NUMERIC(16,2) AS revenue_try
+    FROM vw_daily_sales
+    GROUP BY DATE_TRUNC(&#x27;month&#x27;, sale_date)
+)
+SELECT month, revenue_try,
+       LAG(revenue_try) OVER (ORDER BY month) AS prev_month_revenue,
+       ROUND((revenue_try - LAG(revenue_try) OVER (ORDER BY month))
+             / NULLIF(LAG(revenue_try) OVER (ORDER BY month), 0) * 100, 2) AS mom_growth_pct,
+       SUM(revenue_try) OVER (ORDER BY month) AS cumulative_revenue_try
+FROM monthly ORDER BY month;</code></pre>
+<p><strong>Açıklama:</strong> <code>vw_daily_sales</code> görünümünü CTE ile aylık düzeye toplulaştırır; <code>LAG()</code> ile önceki aya göre büyüme oranını <code>NULLIF</code> korumasıyla sıfıra bölme hatası olmadan hesaplar (BR-045) ve kümülatif ciroyu izler.</p>
+<h4>Örnek Sorgu 3 (<code>Q03</code> — <code>LEFT JOIN</code>, <code>HAVING</code> ve Kullanıcı Tanımlı Fonksiyonlar)</h4>
+<p>Hiç satılmamış (<code>HAVING COUNT(si.sale_item_id) = 0</code>) ürünleri tespit ederek <code>get_physical_stock(p.product_id)</code> ve <code>get_inventory_value(p.product_id)</code> ile bağlı sermayeyi raporlar. Doğrulanan sonuç: <strong>12 hiç satılmamış ürün</strong> (TC-023).</p>
+<h4>Örnek Sorgu 4 (<code>Q05</code> — CTE + Kümülatif Pencere Fonksiyonu ile SQL ABC Sınıflandırması)</h4>
+<p>Tüm 1.000 ürünü kümülatif ciro payına göre <code>CASE</code> ifadesiyle A (<code>293</code> ürün, <code>%80,07</code> ciro), B (<code>302</code> ürün, <code>%14,94</code> ciro) ve C (<code>405</code> ürün, <code>%4,99</code> ciro) sınıflarına ayırır.</p>
+<h3>4.3 Sorgu Performans Analizi (<code>EXPLAIN ANALYZE</code>) ve İndeks Değerlendirmesi</h3>
+<p><code>ANALYZE</code> ile güncel istatistikler oluşturulduktan sonra <code>src/analytics/generate_sql_and_benchmarks.py</code> aracılığıyla PostgreSQL 18.7 üzerinde 1 ısınma + 3 ölçüm ortancası alınarak gerçek <code>EXPLAIN (ANALYZE, BUFFERS)</code> sonuçları kaydedilmiştir (Tablo 4).</p>
+<p><strong>Tablo 4.</strong> PostgreSQL 18.7 <code>EXPLAIN (ANALYZE, BUFFERS)</code> İndeksli ve Sıralı Tarama Karşılaştırması (<code>docs/evidence/performance_benchmarks.md</code>)</p>
+<table><thead><tr><th>Kod</th><th>Sorgu Senaryosu</th><th>İndeksli Ortanca (ms)</th><th>Sıralı Tarama (ms)</th><th>Hızlanma</th><th>İndeks Kullanıldı mı?</th></tr></thead><tbody>
+<tr><td><code>B1</code></td><td>30 Günlük Seçici Satış Penceresi (<code>idx_sales_date</code>)</td><td><code>26,609</code></td><td><code>29,094</code></td><td><code>1,09x</code></td><td>Evet</td></tr>
+<tr><td><code>B2</code></td><td>Tek Ürün İçin FEFO Uygun Parti Seçimi (<code>idx_purchase_items_product_expiry</code>)</td><td><strong><code>0,109</code></strong></td><td><code>0,578</code></td><td><strong><code>5,30x</code></strong></td><td>Evet</td></tr>
+<tr><td><code>B3</code></td><td>Tek Ürünün Son 50 Satış Geçmişi (<code>idx_sale_items_batch</code>)</td><td><strong><code>0,160</code></strong></td><td><code>0,477</code></td><td><strong><code>2,98x</code></strong></td><td>Evet</td></tr>
+<tr><td><code>B4</code></td><td>30 Gün İçinde SKT Dolacak Pozitif Stoklu Partiler (<code>idx_available_inventory</code>)</td><td><strong><code>1,081</code></strong></td><td><code>1,967</code></td><td><strong><code>1,82x</code></strong></td><td>Evet</td></tr>
+<tr><td><code>B5</code></td><td>24 Aylık Tüm Kategori Kârlılık Toplamı (<code>104.215</code> satır, <code>Q01</code>)</td><td><code>788,662</code></td><td><code>925,216</code></td><td><code>1,17x</code></td><td>Hayır (Maliyet optimizatörü tam taramayı seçti)</td></tr>
+<tr><td><code>B6</code></td><td>Tek Tedarikçi Satın Alma Analizi (<code>idx_purchases_supplier</code>)</td><td><code>0,093</code></td><td><code>0,107</code></td><td><code>1,15x</code></td><td>Evet</td></tr>
+</tbody></table>
+<p><strong>İndeks Ödünleşimi (Trade-off) Yorumu:</strong> Seçici operasyonel sorgularda (özellikle her satışta çalışan FEFO parti tahsisi <code>B2</code> — <code>5,30x</code> hızlanma) B-tree ve kısmi indeksler belirgin performans artışı sağlamıştır. Buna karşılık tüm 24 aylık veriyi eksiksiz okuyan tam tablo analitik sorgusunda (<code>B5</code>) PostgreSQL maliyet tabanlı optimizatörü rastgele indeks erişimi yerine sıralı tarama + Hash Join planını tercih etmiştir. 31 indeksin yazma maliyeti ise kronolojik yüklemede <code>~536 satış/sn</code> gibi yüksek bir hızla kabul edilebilir düzeyde kalmıştır.</p>
+<h3>4.4 Keşifsel Veri Analizi, ABC/XYZ ve Talep Tahmini Bulguları</h3>
+<p><strong>Tablo 5.</strong> 50.000 Satış İşlemi Betimsel İstatistikleri (<code>docs/evidence/eda_report.md</code>)</p>
+<table><thead><tr><th>Gösterge</th><th>Ölçülen Değer</th></tr></thead><tbody>
+<tr><td>Ortalama / Medyan Sepet Tutarı (<code>TRY</code>)</td><td><code>2.098,41</code> / <code>1.533,48</code></td></tr>
+<tr><td>Sepet Tutarı Standart Sapması (<code>TRY</code>)</td><td><code>1.912,82</code></td></tr>
+<tr><td>Çeyrekler Arası Aralık (<code>P25 – P75</code>)</td><td><code>689,10 – 2.900,43 TRY</code></td></tr>
+<tr><td>Sepet Başına Ortalama Farklı Ürün / Adet</td><td><code>2,08</code> ürün / <code>2,70</code> adet</td></tr>
+<tr><td>Katalog Ortalama / Medyan Güncel Fiyatı (<code>TRY</code>)</td><td><code>860,55</code> / <code>615,21</code></td></tr>
+</tbody></table>
+<figure><img src="../docs/evidence/charts/01_monthly_revenue_profit.png" alt="Şekil 2: 24 Aylık Ciro ve Tarihsel Brüt Kâr Eğilimi" /></figure>
+<p><em>Şekil 2. 24 Aylık Ciro ve Tarihsel Brüt Kâr Gelişimi (<code>docs/evidence/charts/01_monthly_revenue_profit.png</code>).</em></p>
+<figure><img src="../docs/evidence/charts/03_category_seasonality.png" alt="Şekil 3: Kategori Mevsimsellik Profilleri" /></figure>
+<p><em>Şekil 3. Sentetik Kategori Mevsimsellik Karşılaştırması — Kış (Cold &amp; Flu) ve Yaz (Sun Care) Zirveleri (<code>docs/evidence/charts/03_category_seasonality.png</code>).</em></p>
+<figure><img src="../docs/evidence/charts/05_abc_xyz_matrix.png" alt="Şekil 4: ABC × XYZ Envanter Portföy Matrisi" /></figure>
+<p><em>Şekil 4. 24 Aylık ABC × XYZ Portföy Matrisi (<code>AX</code> grubundaki 157 ürün toplam cironun <code>%53,8</code>&#x27;ini oluşturmaktadır).</em></p>
+<p><strong>Tablo 6.</strong> Kronolojik Örneklem Dışı Talep Tahmini Model Karşılaştırması (Dokunulmamış Test Dönemi: Eylül–Kasım 2026)</p>
+<table><thead><tr><th>Model</th><th>Model Ailesi</th><th>Doğrulama WAPE (%)</th><th>Test WAPE (%)</th><th>Test MAE (Adet)</th><th>Test RMSE (Adet)</th></tr></thead><tbody>
+<tr><td><strong>Seasonal Ridge (Fourier + Weekday)</strong> <em>(Seçilen)</em></td><td>İstatistiksel / Doğrusal</td><td><strong><code>12,16</code></strong></td><td><code>14,12</code></td><td><code>27,55</code></td><td><code>34,34</code></td></tr>
+<tr><td>Autoregressive Ridge (Lags + Seasonality)</td><td>İstatistiksel / ML</td><td><code>12,55</code></td><td><code>14,85</code></td><td><code>28,99</code></td><td><code>35,70</code></td></tr>
+<tr><td>Gradient Boosted Trees (HGBR)</td><td>Makine Öğrenmesi</td><td><code>12,92</code></td><td><code>13,52</code></td><td><code>26,39</code></td><td><code>34,29</code></td></tr>
+<tr><td>Seasonal Naive (7-Day)</td><td>Referans (Baseline)</td><td><code>17,69</code></td><td><code>17,26</code></td><td><code>33,68</code></td><td><code>42,35</code></td></tr>
+<tr><td>Naive (Previous Day)</td><td>Referans (Baseline)</td><td><code>31,68</code></td><td><code>28,93</code></td><td><code>56,46</code></td><td><code>74,53</code></td></tr>
+</tbody></table>
+<p>Model seçimi veri sızıntısını önlemek adına yalnızca Doğrulama WAPE değerine göre yapılmış (<code>Seasonal Ridge</code>, <code>%12,16</code>); seçilen model dokunulmamış test setinde 7 günlük mevsimsel saf modele göre <strong><code>3,14</code> puan</strong> daha düşük WAPE (<code>%14,12</code>) elde etmiştir. <em>Bu başarı sentetik veri üretimindeki yapısal mevsimselliğin doğrulanması niteliğindedir; gerçek dünya eczane veya klinik tahmin doğruluğu iddiası taşımaz.</em></p>
+<h3>4.5 Çalışan Uygulama Arayüzü ve Gerçek Tarayıcı Ekran Görüntüleri</h3>
+<p>Uygulama 11 modülün tamamıyla gerçek tarayıcıda (<code>1440×900</code> masaüstü ve <code>390×844</code> mobil, koyu ve açık temalarda) sıfır konsol ve HTTP hatasıyla doğrulanmıştır.</p>
+<figure><img src="../docs/evidence/screenshots/01_executive_overview_dark.png" alt="Şekil 5: Yönetici Özeti — Koyu Tema (Varsayılan macOS Pro Görünüm)" /></figure>
+<p><em>Şekil 5. Executive Overview (Koyu Tema, 90 Günlük Dönem — Canlı PostgreSQL KPI&#x27;ları, Çift Serili Grafik ve Deterministik BI İçgörüleri).</em></p>
+<figure><img src="../docs/evidence/screenshots/02_executive_overview_light.png" alt="Şekil 6: Yönetici Özeti — Açık Tema" /></figure>
+<p><em>Şekil 6. Executive Overview (Açık Tema — Yüksek Kontrastlı Ferah Apple Esintili Görünüm).</em></p>
+<figure><img src="../docs/evidence/screenshots/05_inventory_fefo_modal.png" alt="Şekil 7: Envanter Yönetimi — FEFO Parti Denetçisi Penceresi" /></figure>
+<p><em>Şekil 7. Inventory Management — Ürün Bazlı FEFO Parti Sıralaması, Lot Numaraları, Süresi Dolmuş ve Geçerli Parti Ayrımı.</em></p>
+<figure><img src="../docs/evidence/screenshots/07_expiry_stock_risk.png" alt="Şekil 8: Son Kullanma Tarihi ve Stok Riski İzleme" /></figure>
+<p><em>Şekil 8. Expiry &amp; Stock Risk — Süresi Dolmuş, Yaklaşan SKT (30/60/90g), Kritik Düşük Stok, Tükenen ve Pasif Ürün Finansal Riski.</em></p>
+<figure><img src="../docs/evidence/screenshots/10_demand_forecasting.png" alt="Şekil 9: Talep Tahmini — Test Geriye Dönük Doğrulama ve %80 Belirsizlik Bandı" /></figure>
+<p><em>Şekil 9. Demand Forecasting — Kronolojik Geriye Dönük Test, 30 Günlük Öngörü ve %80 Ampirik Belirsizlik Bandı.</em></p>
+<figure><img src="../docs/evidence/screenshots/11_transaction_center_fefo.png" alt="Şekil 10: İşlem Merkezi — Çok Ürünlü FEFO Satış Önizlemesi" /></figure>
+<p><em>Şekil 10. Transaction Center — <code>register_sale()</code> Öncesi Lot ve Tarihsel Maliyet Gösterimli Canlı FEFO Tahsis Önizlemesi.</em></p>
+<figure><img src="../docs/evidence/screenshots/12_sql_analytics_lab.png" alt="Şekil 11: SQL Analitik Laboratuvarı — Salt-Okunur Çalıştırma ve EXPLAIN ANALYZE" /></figure>
+<p><em>Şekil 11. SQL Analytics Lab — <code>pharma_analyst_user</code> Rolüyle Çalıştırılan Küratörlü BMB 309 Sorgusu ve <code>EXPLAIN (ANALYZE, BUFFERS)</code> Planı.</em></p>
+<figure><img src="../docs/evidence/screenshots/13_system_health.png" alt="Şekil 12: Sistem Sağlığı, En Az Yetkili Roller ve 11/11 Bütünlük Denetimi" /></figure>
+<p><em>Şekil 12. System Health — Canlı PostgreSQL 18.7 Durumu, 84 Kısıt / 31 İndeks / 9 Tetikleyici ve 0 İhlal Doğrulaması.</em></p>
+<h3>4.6 Otomatik Test Paketi Sonuçları</h3>
+<p>Tüm değiştirici testler geçici izole PostgreSQL şemalarında çalıştırılarak ana 50.000 satışlık veri seti korunmuştur (<code>docs/test_plan.md</code>):</p>
+<ul>
+<li><strong>Pytest Süiti (<code>.\.venv\Scripts\python.exe -m pytest -v --tb=short</code>):</strong> <strong><code>26/26 PASSED</code></strong> (<code>11,07 sn</code>) — kısıtlar, FEFO eşit-tarih bağı çözümü, tarihsel değişmezlik, negatif çapraz-tablo hareket manipülasyonu, çok iş parçacıklı eşzamanlı satış kilitlemesi (<code>10</code> birim stokta iki eşzamanlı <code>7</code> birim satıştan 1&#x27;i onaylandı, 1&#x27;i reddedildi, nihai stok <code>3</code>), rol/yetki izolasyonu, SQL enjeksiyon güvenliği, Seed 42 tekrarlanabilirliği, sayısal doğruluk, API uçları ve sır sızıntısı denetimi.</li>
+<li><strong>SQL Entegrasyon Testleri:</strong> <code>5/5 PASS</code> (<code>seed.sql</code>, <code>test_fefo.sql</code>, <code>test_advanced_transactions.sql</code>, <code>test_role_transactions.sql</code>, <code>test_security.sql</code>).</li>
+<li><strong>Ön Yüz Derleme &amp; Gerçek Tarayıcı QA:</strong> <code>tsc --noEmit</code> ve <code>vite build</code> (<code>0</code> hata); masaüstü ve mobil (<code>390×844</code>, <code>0</code> yatay taşma) testlerinde <code>0</code> konsol ve HTTP hatası.</li>
+</ul>
+<hr />
+<h2>5. Tartışma, Kısıtlar, Gelecek Çalışmalar ve Sonuç</h2>
+<h3>5.1 Hedeflerin Değerlendirilmesi ve Güçlü Yönler</h3>
+<p>Belirlenen tüm BMB 309 akademik hedefleri ve fonksiyonel gereksinimler doğrulanmış kanıtlarla tamamlanmıştır. Sistemin en güçlü yönü, iş kurallarının yalnızca arayüz koduna bırakılmayıp doğrudan PostgreSQL kısıtları, tetikleyicileri, satır kilitli FEFO fonksiyonları ve süper kullanıcı olmayan <code>SECURITY DEFINER</code> güvenlik sınırıyla veritabanı merkezinde güvence altına alınmasıdır.</p>
+<h3>5.2 Teknik Zorluklar ve Çözümler</h3>
+<ol>
+<li><strong>Windows Yerel Ayar (Locale) Sorunu:</strong> PostgreSQL küme başlatması ASCII dışı Türkçe yerel ayar nedeniyle hata vermiş; <code>C</code> yerel ayarı ve <code>UTF-8</code> kodlamasıyla çözülmüştür.</li>
+<li><strong>En Az Yetkili Katalog Görünürlüğü:</strong> <code>pharma_app_user</code> rolüne geçildiğinde <code>information_schema.table_constraints</code> ve <code>triggers</code> görünümlerinin tablo sahibi olmayan rollerde 0 döndürdüğü gerçek tarayıcı denetiminde tespit edilmiş; <code>pg_constraint</code> ve <code>pg_trigger</code> sistem kataloglarına geçilerek gerçek <code>84</code> kısıt ve <code>9</code> tetikleyici görünür hâle getirilmiştir.</li>
+<li><strong>Python 3.14.3 Uyumluluğu ve <code>IDENTITY</code> Eşleme:</strong> Tüm bağımlılıklar <code>cp314-win_amd64</code> ön-derlenmiş tekerlekleriyle doğrulanmış; sentetik yükleyicide kimlikler sabit sayı yerine PostgreSQL&#x27;in ürettiği <code>RETURNING</code> anahtarlarına eşlenmiştir.</li>
+</ol>
+<h3>5.3 Proje Kısıtları</h3>
+<ul>
+<li>Veri seti tamamen sentetiktir; gerçek eczane müşteri davranışı, ilaç etkileşimi veya ticari kârlılık kanıtı olarak yorumlanamaz.</li>
+<li>Vergi (KDV), indirim/kampanya, ürün iadesi, SGK reçete geri ödemesi ve tedarikçi teslim süresi (lead time) şema kapsamı dışındadır; bu nedenle Tedarikçi İstihbaratı modülünde uydurma güvenilirlik/teslimat puanı üretilmemiştir.</li>
+<li>Brüt kâr, kira/personel/vergi giderlerini içermeyen basitleştirilmiş bir göstergedir.</li>
+</ul>
+<h3>5.4 Gelecek Çalışmalar</h3>
+<ul>
+<li>İade (sales return) ve fire/imha (write-off) hareket tiplerinin kontrollü muhasebe kurallarıyla <code>stock_movements</code> tablosuna eklenmesi.</li>
+<li>Tedarikçi sipariş-teslim tarihçesi (<code>ordered_at</code>, <code>received_at</code>) eklenerek gerçek tedarik süresi ve tedarikçi güvenilirlik analitiği geliştirilmesi.</li>
+<li>Çok şubeli eczane zincirleri için şube (<code>branch_id</code>) boyutunun ve rol bazlı kullanıcı kimlik doğrulamanın (JWT/OAuth2) eklenmesi.</li>
+</ul>
+<h3>5.5 Sonuç</h3>
+<p>Pharma Intelligence System, normalleştirilmiş ilişkisel veritabanı tasarımının, atomik FEFO işlem yönetiminin, en az yetkili veritabanı güvenliğinin ve SQL odaklı karar destek analitiğinin modern bir web arayüzüyle nasıl bütünleştirilebileceğini somut, test edilmiş ve tekrarlanabilir biçimde ortaya koymuştur.</p>
+<hr />
+<h2>6. Kaynakça</h2>
+<p>[1] PostgreSQL Global Development Group. <em>PostgreSQL 18 Documentation: The SQL Language</em>. Erişim: https://www.postgresql.org/docs/current/sql.html</p>
+<p>[2] PostgreSQL Global Development Group. <em>PostgreSQL 18 Documentation: Explicit Locking and Concurrency Control</em>. Erişim: https://www.postgresql.org/docs/current/explicit-locking.html</p>
+<p>[3] World Health Organization (WHO). <em>Warehouse and Stock Management (FEFO and Batch Traceability Guidelines)</em>. Erişim: https://emanual.who.int/p17new/s09/Pages/9-3-4-Warehouse-and-Stock-Management.aspx</p>
+<p>[4] <em>Critical Analysis of Pharmaceuticals Inventory Management Using the ABC-VEN Matrix in Dessie Referral Hospital, Ethiopia</em> (2020). PubMed PMID: 32983944. Erişim: https://pubmed.ncbi.nlm.nih.gov/32983944/</p>
+<p>[5] <em>Reducing Pharmaceutical and Non-Pharmaceutical Inventory Waste in Tertiary Hospital: Impact of ABC-VEN Analysis in a Zero-Waste Strategy Over 7 Years</em> (2024). PubMed Central PMCID: PMC11545607. Erişim: https://pmc.ncbi.nlm.nih.gov/articles/PMC11545607/</p>
+<p>[6] PostgreSQL Global Development Group. <em>PostgreSQL Documentation: Writing SECURITY DEFINER Functions Safely</em>. Erişim: https://www.postgresql.org/docs/current/sql-createfunction.html#SQL-CREATEFUNCTION-SECURITY</p>
+<p>[7] Ramírez, S. <em>FastAPI Official Documentation</em>. Erişim: https://fastapi.tiangolo.com/</p>
+<p>[8] React Team. <em>React Official Documentation</em>. Erişim: https://react.dev/</p>
+<p>[9] Pedregosa, F. et al. (2011). <em>Scikit-learn: Machine Learning in Python</em>. Journal of Machine Learning Research, 12, 2825–2830. Erişim: https://scikit-learn.org/stable/</p>
+<hr />
+<h2>7. Ekler ve Yapay Zekâ Kullanım Beyanı</h2>
+<ul>
+<li><strong>Ek A — SQL Sorgu Kataloğu:</strong> <code>database/queries/01_category_profitability.sql</code> – <code>11_historical_price_preservation.sql</code></li>
+<li><strong>Ek B — Performans Ölçümleri:</strong> <code>docs/evidence/performance_benchmarks.md</code></li>
+<li><strong>Ek C — Gereksinim İzlenebilirlik Matrisi ve Test Raporu:</strong> <code>docs/academic_requirements.md</code>, <code>docs/test_plan.md</code></li>
+<li><strong>Ek D — Yapay Zekâ Kullanım Beyanı:</strong> Geliştirme sürecinde planlama, kod iskeleti, test senaryoları ve teknik yazım desteğinde ChatGPT (Faz 01–04) ve Google Antigravity Kodlama Asistanı (Faz 05–12) kullanılmıştır. Tüm SQL şemaları, 50.000 satışlık veri yüklemesi, <code>EXPLAIN ANALYZE</code> ölçümleri, 26 Pytest testi ve 14 tarayıcı ekran görüntüsü yerel ortamda fiilen çalıştırılarak doğrulanmış; hiçbir gerçek hasta/eczane verisi veya parola yapay zekâ araçlarıyla paylaşılmamıştır. Ayrıntılı faz kayıtları <code>docs/ai_usage.md</code> belgesinde sunulmuştur.</li>
+</ul>
+</body>
+</html>

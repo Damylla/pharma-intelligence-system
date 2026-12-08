@@ -65,8 +65,8 @@ def _build_features(df: pd.DataFrame) -> pd.DataFrame:
     out = pd.DataFrame(index=df.index)
     dt = pd.to_datetime(df["sale_date"])
     day_idx = (dt - pd.Timestamp(START_DATE)).dt.days.astype(np.float64)
-    doy = dt.dt.dayofyear.astype(np.float64)
-    dow = dt.dt.dayofweek.astype(int)
+    doy = dt.dt.day_of_year.astype(np.float64)
+    dow = dt.dt.day_of_week.astype(int)
 
     out["trend"] = day_idx / 730.0
     # Annual Fourier seasonality harmonics (k=1, 2)
@@ -95,8 +95,8 @@ def _calendar_features_only(dates: pd.Series) -> pd.DataFrame:
     """Pure calendar/Fourier features for leak-free multi-step horizon forecasting."""
     dt = pd.to_datetime(dates)
     day_idx = (dt - pd.Timestamp(START_DATE)).dt.days.astype(np.float64)
-    doy = dt.dt.dayofyear.astype(np.float64)
-    dow = dt.dt.dayofweek.astype(int)
+    doy = dt.dt.day_of_year.astype(np.float64)
+    dow = dt.dt.day_of_week.astype(int)
     out = pd.DataFrame(index=dates.index)
     out["trend"] = day_idx / 730.0
     for k in (1, 2):

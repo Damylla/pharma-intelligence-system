@@ -163,10 +163,26 @@ export default function ProfitabilityAnalytics() {
           className="lg:col-span-7"
           title="Monthly Revenue, COGS & Gross Margin %"
           subtitle="Tracks margin stability across quarterly price and supplier cost adjustments"
+          action={
+            <div className="flex flex-wrap items-center gap-3.5 text-[11.5px] text-ink-secondary">
+              <span className="inline-flex items-center gap-1.5">
+                <span className="h-2.5 w-2.5 rounded-sm bg-glacier" />
+                Revenue
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <span className="h-2.5 w-2.5 rounded-sm bg-ink-secondary/75" />
+                COGS
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <span className="h-0.5 w-3.5 rounded-full bg-brand" />
+                Margin %
+              </span>
+            </div>
+          }
         >
           <div className="h-[300px] w-full pt-2">
             <ResponsiveContainer width="100%" height="100%">
-              <ComposedChart data={data.monthly} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
+              <ComposedChart data={data.monthly} barGap={3} barCategoryGap="24%" margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
                 <CartesianGrid stroke="var(--chart-grid)" strokeDasharray="3 4" vertical={false} />
                 <XAxis dataKey="month" tick={{ fill: "var(--chart-tick)", fontSize: 11 }} axisLine={false} tickLine={false} />
                 <YAxis yAxisId="left" tickFormatter={(v) => formatTRY(Number(v), true)} tick={{ fill: "var(--chart-tick)", fontSize: 11 }} axisLine={false} tickLine={false} width={66} />
