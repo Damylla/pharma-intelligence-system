@@ -109,3 +109,24 @@ This document records significant technical and architectural decisions made dur
   - Include a visually distinctive **Business Intelligence Insights** panel powered 100% by deterministic PostgreSQL queries and rule-based financial/inventory diagnostics (never misrepresenting deterministic analytics as generative AI).
 - **Consequences:**
   - Stronger visual distinction, cohesive pro-grade hierarchy, lower visual fatigue in long analytical sessions, and seamless toggling between signature Dark Mode and crisp Light Mode.
+
+---
+
+## ADR-007: Centralized Bilingual EN/TR Localization, Apple Minimalist Refinement & Leak-Free Interval Calibration
+
+- **Date:** 2026-12-08
+- **Status:** Adopted
+- **Context:**
+  - The Pharma Intelligence System serves both an international Junior Data Scientist portfolio audience (English default) and Turkish pharmacy owners / BMB 309 academic reviewers (Turkish UI).
+  - Independent acceptance auditing identified three opportunities for final release refinement:
+    1. Replacing verbose technical/academic text, business-rule codes (`BR-020`, `BR-044`, `ADR-003`), and framework/function names on everyday owner screens with calm, minimalist Apple-style disclosure patterns (`InfoDisclosure`, `InfoTooltip`) while preserving full technical transparency inside SQL Analytics Lab and System Health.
+    2. Eliminating test-set leakage in empirical 80% forecasting prediction intervals: backtest intervals on the untouched Test window (`2026-09-01`–`2026-11-30`) must be calibrated strictly on Validation residuals (`2026-06-01`–`2026-08-31`), reporting honest out-of-sample test interval coverage.
+    3. Ensuring `EXPLAIN (ANALYZE, BUFFERS)` benchmarks dynamically query populated `IDENTITY` keys (`rows_returned > 0`) rather than hardcoded IDs offset by earlier rolled-back SQL test sequences.
+- **Decision:**
+  - Introduce a centralized, strongly typed TypeScript localization layer (`frontend/src/i18n/translations.ts` and `frontend/src/i18n/formatters.ts`) exposed through `AppContext` (`language`, `setLanguage`, `t`), persisted in `localStorage` (`pharma-lang`), defaulting to English (`en`), with a compact `EN | TR` segmented control in the top navigation bar.
+  - Keep all source code, SQL queries, database identifiers, API schemas, and developer documentation in English; localize all user-facing UI labels, category names, statuses, weekdays, ABC/XYZ stocking policies, forecasting model labels, system quality check descriptions, SQL Lab explanatory metadata, and locale-aware currency/number/percentage/date formatting (`en-US` vs `tr-TR`).
+  - Attach structured `metrics` payloads to `/api/overview` Business Intelligence Insights so the frontend renders concise, naturally localized findings in both English and Turkish without mixing languages.
+  - Calibrate Test-window 80% prediction intervals strictly from Validation residuals in `src/analytics/forecasting.py`, returning `test_interval_80_coverage_pct` in response metadata, and reserve combined out-of-sample (`Validation + Test`) residuals solely for forward post-`2026-11-30` projections.
+- **Consequences:**
+  - Instant, zero-reload switching between polished English and natural Turkish across all 11 modules with cleaner visual density and zero horizontal overflow on desktop/mobile.
+  - Strictly leak-free out-of-sample uncertainty evaluation and non-empty query performance benchmarks.

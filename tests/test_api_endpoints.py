@@ -18,6 +18,8 @@ def test_core_get_endpoints_return_200_with_real_data():
         assert ov["kpis"]["transaction_count"] == 50000
         assert len(ov["categories"]) == 15
         assert len(ov["insights"]) >= 3
+        for ins in ov["insights"]:
+            assert isinstance(ins.get("metrics"), dict) and len(ins["metrics"]) > 0
 
         for path in [
             "/api/ping",

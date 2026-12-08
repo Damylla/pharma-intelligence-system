@@ -23,24 +23,24 @@ import {
   Wallet,
   X,
 } from "lucide-react";
-import {
-  DatePreset,
-  SIMULATION_START_DATE,
-  useApp,
-} from "@/context/AppContext";
+import { DatePreset, SIMULATION_START_DATE, useApp } from "@/context/AppContext";
+import { formatDateLocalized } from "@/i18n/formatters";
+import { translations } from "@/i18n/translations";
 import { cn } from "@/lib/utils";
 import { InfoTooltip } from "@/components/ui/primitives";
 import { Toaster } from "@/components/ui/overlays";
 
+type GroupKey = keyof typeof translations.en.nav.groups;
+type ItemKey = keyof typeof translations.en.nav.items;
+
 interface NavItem {
   to: string;
-  label: string;
+  key: ItemKey;
   icon: React.ComponentType<{ className?: string }>;
 }
 
 interface NavGroup {
-  id: string;
-  title: string;
+  id: GroupKey;
   railIcon: React.ComponentType<{ className?: string }>;
   defaultRoute: string;
   items: NavItem[];
@@ -49,54 +49,44 @@ interface NavGroup {
 export const NAV_GROUPS: NavGroup[] = [
   {
     id: "overview",
-    title: "Overview",
     railIcon: LayoutDashboard,
     defaultRoute: "/",
-    items: [{ to: "/", label: "Executive Overview", icon: LayoutDashboard }],
+    items: [{ to: "/", key: "overview", icon: LayoutDashboard }],
   },
   {
     id: "commercial",
-    title: "Commercial",
     railIcon: BarChart3,
     defaultRoute: "/sales",
     items: [
-      { to: "/sales", label: "Sales Intelligence", icon: BarChart3 },
-      { to: "/profitability", label: "Profitability Analytics", icon: Wallet },
-      { to: "/forecasting", label: "Demand Forecasting", icon: TrendingUp },
+      { to: "/sales", key: "sales", icon: BarChart3 },
+      { to: "/profitability", key: "profitability", icon: Wallet },
+      { to: "/forecasting", key: "forecasting", icon: TrendingUp },
     ],
   },
   {
     id: "inventory",
-    title: "Inventory & Supply",
     railIcon: Boxes,
     defaultRoute: "/inventory",
     items: [
-      { to: "/inventory", label: "Inventory Management", icon: Boxes },
-      { to: "/risk", label: "Expiry & Stock Risk", icon: AlertTriangle },
-      { to: "/suppliers", label: "Supplier Intelligence", icon: Truck },
-      { to: "/abc-xyz", label: "ABC & XYZ Analysis", icon: Grid2x2 },
+      { to: "/inventory", key: "inventory", icon: Boxes },
+      { to: "/risk", key: "risk", icon: AlertTriangle },
+      { to: "/suppliers", key: "suppliers", icon: Truck },
+      { to: "/abc-xyz", key: "abcXyz", icon: Grid2x2 },
     ],
   },
   {
     id: "operations",
-    title: "Operations & Data",
     railIcon: Database,
     defaultRoute: "/transactions",
     items: [
-      { to: "/transactions", label: "Transaction Center", icon: ArrowLeftRight },
-      { to: "/sql-lab", label: "SQL Analytics Lab", icon: Database },
-      { to: "/system-health", label: "System Health", icon: Activity },
+      { to: "/transactions", key: "transactions", icon: ArrowLeftRight },
+      { to: "/sql-lab", key: "sqlLab", icon: Database },
+      { to: "/system-health", key: "systemHealth", icon: Activity },
     ],
   },
 ];
 
-const PRESETS: { id: DatePreset; label: string }[] = [
-  { id: "30d", label: "30D" },
-  { id: "90d", label: "90D" },
-  { id: "180d", label: "6M" },
-  { id: "12m", label: "1Y" },
-  { id: "24m", label: "24M" },
-];
+const PRESET_IDS: Exclude<DatePreset, "custom">[] = ["30d", "90d", "180d", "12m", "24m"];
 
 function BrandEmblem() {
   return (
@@ -129,15 +119,18 @@ function BrandEmblem() {
   );
 }
 
-function getBreadcrumb(pathname: string): { group: string; page: string } {
+function getBreadcrumb(
+  pathname: string,
+  t: (typeof translations)[keyof typeof translations]
+): { group: string; page: string } {
   for (const g of NAV_GROUPS) {
     for (const item of g.items) {
       if (item.to === pathname) {
-        return { group: g.title, page: item.label };
+        return { group: t.nav.groups[g.id], page: t.nav.items[item.key] };
       }
     }
   }
-  return { group: "Overview", page: "Executive Overview" };
+  return { group: t.nav.groups.overview, page: t.nav.items.overview };
 }
 
 function isGroupActive(group: NavGroup, pathname: string): boolean {
@@ -153,7 +146,7 @@ function ContextualSidebarBody({
   onToggleCollapse?: () => void;
   showCollapseBtn?: boolean;
 }) {
-  const { referenceMode, referenceDate } = useApp();
+  const { language, t, referenceMode, referenceDate } = useApp();
 
   return (
     <div className="relative flex h-full flex-col overflow-hidden">
@@ -167,17 +160,15 @@ function ContextualSidebarBody({
       <div className="flex h-[54px] items-center justify-between border-b border-hairline px-4">
         <div className="min-w-0">
           <p className="truncate text-[13.5px] font-semibold tracking-[-0.016em] text-ink">
-            Pharma Intelligence
+            {t.brand.name}
           </p>
-          <p className="truncate text-[11px] text-ink-tertiary">
-            Pharmacy Decision Suite
-          </p>
+          <p className="truncate text-[11px] text-ink-tertiary">{t.brand.tagline}</p>
         </div>
         {showCollapseBtn && onToggleCollapse && (
           <button
             type="button"
             onClick={onToggleCollapse}
-            aria-label="Collapse navigation sidebar"
+            aria-label={t.nav.collapseSidebar}
             className="rounded-lg p-1.5 text-ink-tertiary hover:bg-surface-subtle hover:text-ink transition-colors"
           >
             <PanelLeftClose className="h-4 w-4" />
@@ -193,28 +184,28 @@ function ContextualSidebarBody({
           </span>
           <div className="min-w-0 flex-1">
             <p className="truncate text-[12px] font-medium text-ink">
-              {referenceMode === "simulation" ? "Simulation Snapshot" : "Live Operations"}
+              {referenceMode === "simulation" ? t.nav.snapshotMode : t.nav.liveMode}
             </p>
             <p className="truncate text-[10.5px] text-ink-tertiary tabular-nums">
-              As of {referenceDate} · TRY
+              {formatDateLocalized(referenceDate, language)} · TRY
             </p>
           </div>
           <span
             className="h-1.5 w-1.5 shrink-0 rounded-full bg-semantic-positive"
-            title="PostgreSQL connected"
+            title={t.brand.statusConnected}
           />
         </div>
       </div>
 
       {/* Navigation Tree */}
       <nav
-        aria-label="Primary navigation"
+        aria-label={language === "tr" ? "Ana gezinme" : "Primary navigation"}
         className="relative z-10 flex-1 space-y-4 overflow-y-auto px-3 py-3.5"
       >
         {NAV_GROUPS.map((group) => (
           <div key={group.id}>
             <p className="mb-1.5 px-2.5 text-[10.5px] font-semibold uppercase tracking-[0.07em] text-ink-tertiary">
-              {group.title}
+              {t.nav.groups[group.id]}
             </p>
             <ul className="space-y-0.5">
               {group.items.map((item) => {
@@ -244,7 +235,7 @@ function ContextualSidebarBody({
                                 : "text-ink-tertiary group-hover:text-ink"
                             )}
                           />
-                          <span className="truncate">{item.label}</span>
+                          <span className="truncate">{t.nav.items[item.key]}</span>
                         </>
                       )}
                     </NavLink>
@@ -256,15 +247,19 @@ function ContextualSidebarBody({
         ))}
       </nav>
 
-      {/* Footer Status */}
+      {/* Calm System Status Link */}
       <div className="relative z-10 border-t border-hairline px-3.5 py-3">
-        <div className="flex items-center justify-between text-[11px]">
-          <span className="inline-flex items-center gap-1.5 font-medium text-ink-secondary">
+        <NavLink
+          to="/system-health"
+          onClick={onNavigate}
+          className="flex items-center justify-between rounded-lg px-1 py-0.5 text-[11.5px] text-ink-secondary transition-colors hover:text-ink"
+        >
+          <span className="inline-flex items-center gap-1.5 font-medium">
             <span className="h-1.5 w-1.5 rounded-full bg-semantic-positive" />
-            PostgreSQL 18.7
+            {t.brand.statusConnected}
           </span>
-          <span className="text-ink-tertiary">Seed 42</span>
-        </div>
+          <ChevronRight className="h-3.5 w-3.5 text-ink-tertiary" />
+        </NavLink>
       </div>
     </div>
   );
@@ -272,6 +267,9 @@ function ContextualSidebarBody({
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const {
+    language,
+    setLanguage,
+    t,
     theme,
     toggleTheme,
     sidebarCollapsed,
@@ -292,7 +290,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const navigate = useNavigate();
   const [customOpen, setCustomOpen] = useState(false);
 
-  const crumb = getBreadcrumb(location.pathname);
+  const crumb = getBreadcrumb(location.pathname, t);
   const hideDateControls =
     location.pathname === "/sql-lab" || location.pathname === "/system-health";
 
@@ -302,14 +300,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     <div className="min-h-screen bg-canvas text-ink">
       {/* LAYER 1: Desktop Compact Icon Navigation Rail (56px) */}
       <aside
-        aria-label="Workspace icon rail"
+        aria-label={language === "tr" ? "Çalışma alanı ikon çubuğu" : "Workspace icon rail"}
         className="fixed inset-y-0 left-0 z-40 hidden w-[56px] flex-col items-center justify-between border-r border-hairline bg-rail py-3 lg:flex"
       >
         <div className="flex flex-col items-center gap-3">
           <button
             type="button"
             onClick={() => navigate("/")}
-            aria-label="Pharma Intelligence home"
+            aria-label={t.brand.name}
             className="transition-transform hover:scale-[1.03]"
           >
             <BrandEmblem />
@@ -328,7 +326,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                       <button
                         type="button"
                         onClick={() => navigate(group.defaultRoute)}
-                        aria-label={group.title}
+                        aria-label={t.nav.groups[group.id]}
                         className={cn(
                           "flex h-9 w-9 items-center justify-center rounded-xl transition-all duration-150",
                           active
@@ -345,7 +343,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                         sideOffset={10}
                         className="z-50 rounded-lg border border-hairline-strong bg-surface-elevated px-2.5 py-1.5 text-[12px] font-medium text-ink shadow-elevated"
                       >
-                        {group.title}
+                        {t.nav.groups[group.id]}
                       </Tooltip.Content>
                     </Tooltip.Portal>
                   </Tooltip.Root>
@@ -360,8 +358,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <button
               type="button"
               onClick={() => setSidebarCollapsed(false)}
-              aria-label="Expand contextual sidebar"
-              title="Expand sidebar"
+              aria-label={t.nav.expandSidebar}
+              title={t.nav.expandSidebar}
               className="flex h-9 w-9 items-center justify-center rounded-xl text-ink-tertiary hover:bg-surface-subtle hover:text-ink transition-colors"
             >
               <PanelLeftOpen className="h-[17px] w-[17px]" />
@@ -370,8 +368,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           <button
             type="button"
             onClick={toggleTheme}
-            aria-label={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
-            title={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
+            aria-label={theme === "dark" ? t.nav.lightMode : t.nav.darkMode}
+            title={theme === "dark" ? t.nav.lightMode : t.nav.darkMode}
             className="flex h-9 w-9 items-center justify-center rounded-xl text-ink-tertiary hover:bg-surface-subtle hover:text-ink transition-colors"
           >
             {theme === "dark" ? (
@@ -390,9 +388,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           sidebarCollapsed ? "-translate-x-full pointer-events-none" : "translate-x-0"
         )}
       >
-        <ContextualSidebarBody
-          onToggleCollapse={() => setSidebarCollapsed(true)}
-        />
+        <ContextualSidebarBody onToggleCollapse={() => setSidebarCollapsed(true)} />
       </aside>
 
       {/* Mobile Drawer */}
@@ -406,7 +402,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <button
               type="button"
               onClick={() => setMobileMenuOpen(false)}
-              aria-label="Close navigation menu"
+              aria-label={t.nav.closeMenu}
               className="absolute right-3 top-3.5 z-20 rounded-lg p-1.5 text-ink-tertiary hover:bg-surface-subtle hover:text-ink"
             >
               <X className="h-4 w-4" />
@@ -420,28 +416,23 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       )}
 
       {/* MAIN CONTENT COLUMN */}
-      <div
-        className={cn(
-          "flex min-h-screen flex-col transition-[padding] duration-200 ease-apple",
-          leftOffsetClass
-        )}
-      >
+      <div className={cn("flex min-h-screen flex-col", leftOffsetClass)}>
         {/* Top Translucent macOS Pro Header with Breadcrumbs & Controls */}
         <header className="glass-bar sticky top-0 z-20 border-b border-hairline">
-          <div className="mx-auto flex min-h-[54px] max-w-[1460px] flex-wrap items-center justify-between gap-3 px-4 py-2 sm:px-6 lg:px-7">
+          <div className="mx-auto flex min-h-[54px] max-w-[1460px] flex-wrap items-center justify-between gap-2.5 px-4 py-2 sm:px-6 lg:px-7">
             {/* Left: Mobile trigger + Breadcrumbs */}
             <div className="flex items-center gap-2.5 min-w-0">
               <button
                 type="button"
                 onClick={() => setMobileMenuOpen(true)}
-                aria-label="Open navigation menu"
+                aria-label={t.nav.openMenu}
                 className="rounded-xl p-1.5 text-ink-secondary hover:bg-surface-subtle hover:text-ink lg:hidden"
               >
                 <Menu className="h-5 w-5" />
               </button>
 
-              <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 text-[12.5px] min-w-0">
-                <span className="hidden sm:inline text-ink-tertiary">Pharma</span>
+              <nav aria-label={language === "tr" ? "Konum yolu" : "Breadcrumb"} className="flex items-center gap-1.5 text-[12.5px] min-w-0">
+                <span className="hidden sm:inline text-ink-tertiary">{t.brand.breadcrumbRoot}</span>
                 <ChevronRight className="hidden sm:inline h-3.5 w-3.5 text-ink-tertiary/60 shrink-0" />
                 <span className="hidden md:inline text-ink-tertiary truncate">{crumb.group}</span>
                 <ChevronRight className="hidden md:inline h-3.5 w-3.5 text-ink-tertiary/60 shrink-0" />
@@ -449,30 +440,30 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               </nav>
             </div>
 
-            {/* Right: Period Selector + Reference Date + Theme */}
+            {/* Right: Period Selector + Reference Date + Language + Theme */}
             <div className="flex flex-wrap items-center gap-2">
               {!hideDateControls && (
                 <div
                   role="group"
-                  aria-label="Reporting period"
+                  aria-label={language === "tr" ? "Raporlama dönemi" : "Reporting period"}
                   className="inline-flex items-center rounded-xl border border-hairline bg-surface-subtle/90 p-0.5"
                 >
-                  {PRESETS.map((p) => (
+                  {PRESET_IDS.map((pid) => (
                     <button
-                      key={p.id}
+                      key={pid}
                       type="button"
                       onClick={() => {
-                        setDatePreset(p.id);
+                        setDatePreset(pid);
                         setCustomOpen(false);
                       }}
                       className={cn(
                         "rounded-lg px-2 py-1 text-[11.5px] font-medium transition-all",
-                        datePreset === p.id
+                        datePreset === pid
                           ? "bg-titanium text-ink shadow-sm"
                           : "text-ink-secondary hover:text-ink"
                       )}
                     >
-                      {p.label}
+                      {t.nav.presets[pid]}
                     </button>
                   ))}
                   <button
@@ -486,7 +477,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                     )}
                   >
                     <Calendar className="h-3 w-3" />
-                    <span className="hidden sm:inline">Custom</span>
+                    <span className="hidden sm:inline">{t.nav.custom}</span>
                   </button>
                 </div>
               )}
@@ -495,31 +486,61 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <div className="inline-flex items-center gap-1.5 rounded-xl border border-hairline bg-surface-subtle/90 px-2.5 py-1">
                 <Clock className="h-3.5 w-3.5 text-glacier shrink-0" />
                 <select
-                  aria-label="Reference date mode"
+                  aria-label={t.brand.referenceLabel}
                   value={referenceMode}
-                  onChange={(e) =>
-                    setReferenceMode(e.target.value as "simulation" | "live")
-                  }
+                  onChange={(e) => setReferenceMode(e.target.value as "simulation" | "live")}
                   className="bg-transparent text-[11.5px] font-medium text-ink focus:outline-none cursor-pointer pr-0.5"
                 >
                   <option value="simulation" className="bg-surface text-ink">
-                    Snapshot: 2026-11-30
+                    {t.nav.snapshotOption}
                   </option>
                   <option value="live" className="bg-surface text-ink">
-                    Live: Today ({referenceMode === "live" ? referenceDate : "Istanbul"})
+                    {t.nav.liveOption}
                   </option>
                 </select>
-                <InfoTooltip
-                  label="About reference date"
-                  content="The 24-month synthetic dataset runs 2024-12-01 through 2026-11-30 (Simulation Snapshot). Switch to Live mode to evaluate stock expiry and record new transactions using today's Europe/Istanbul date."
-                />
+                <InfoTooltip label={t.brand.referenceLabel} content={t.nav.refTooltip} />
               </div>
 
-              {/* Theme Toggle (accessible in top bar for mobile & desktop convenience) */}
+              {/* Compact Apple-style EN / TR Language Switcher */}
+              <div
+                role="group"
+                aria-label={language === "tr" ? "Dil seçimi" : "Language"}
+                className="inline-flex items-center rounded-xl border border-hairline bg-surface-subtle/90 p-0.5"
+              >
+                <button
+                  type="button"
+                  onClick={() => setLanguage("en")}
+                  aria-pressed={language === "en"}
+                  className={cn(
+                    "rounded-lg px-2 py-1 text-[11px] font-semibold tracking-wide transition-all",
+                    language === "en"
+                      ? "bg-titanium text-ink shadow-sm"
+                      : "text-ink-tertiary hover:text-ink"
+                  )}
+                >
+                  EN
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setLanguage("tr")}
+                  aria-pressed={language === "tr"}
+                  className={cn(
+                    "rounded-lg px-2 py-1 text-[11px] font-semibold tracking-wide transition-all",
+                    language === "tr"
+                      ? "bg-titanium text-ink shadow-sm"
+                      : "text-ink-tertiary hover:text-ink"
+                  )}
+                >
+                  TR
+                </button>
+              </div>
+
+              {/* Theme Toggle */}
               <button
                 type="button"
                 onClick={toggleTheme}
-                aria-label={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
+                aria-label={theme === "dark" ? t.nav.lightMode : t.nav.darkMode}
+                title={theme === "dark" ? t.nav.lightMode : t.nav.darkMode}
                 className="flex h-8 w-8 items-center justify-center rounded-xl border border-hairline bg-surface-subtle text-ink-secondary hover:text-ink transition-colors"
               >
                 {theme === "dark" ? (
@@ -535,7 +556,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <div className="border-t border-hairline bg-surface px-4 py-3 sm:px-6 lg:px-7">
               <div className="mx-auto flex max-w-[1460px] flex-wrap items-center gap-3 text-[12.5px]">
                 <label className="flex items-center gap-2 text-ink-secondary">
-                  <span>From</span>
+                  <span>{t.nav.from}</span>
                   <input
                     type="date"
                     min={SIMULATION_START_DATE}
@@ -546,7 +567,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   />
                 </label>
                 <label className="flex items-center gap-2 text-ink-secondary">
-                  <span>To</span>
+                  <span>{t.nav.to}</span>
                   <input
                     type="date"
                     min={startDate}
@@ -557,14 +578,15 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   />
                 </label>
                 <span className="text-ink-tertiary tabular-nums">
-                  Active window: {startDate} to {endDate}
+                  {t.nav.activeWindow}: {formatDateLocalized(startDate, language)} –{" "}
+                  {formatDateLocalized(endDate, language)}
                 </span>
                 <button
                   type="button"
                   onClick={() => setCustomOpen(false)}
                   className="ml-auto text-brand font-medium hover:underline"
                 >
-                  Done
+                  {t.nav.done}
                 </button>
               </div>
             </div>
@@ -576,17 +598,15 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           {children}
         </main>
 
-        {/* Quiet Academic Transparency Footer */}
+        {/* Quiet Minimalist Transparency Footer */}
         <footer className="border-t border-hairline bg-surface/40">
-          <div className="mx-auto flex max-w-[1460px] flex-wrap items-center justify-between gap-2 px-4 py-3 text-[11.5px] text-ink-tertiary sm:px-6 lg:px-7">
-            <span>
-              Pharma Intelligence System · BMB 309 Database Management & Portfolio Analytics
+          <div className="mx-auto flex max-w-[1460px] flex-wrap items-center justify-between gap-2 px-4 py-2.5 text-[11.5px] text-ink-tertiary sm:px-6 lg:px-7">
+            <span className="inline-flex items-center gap-1.5">
+              <span>{t.brand.footerNotice}</span>
+              <InfoTooltip label={t.brand.footerNotice} content={t.brand.footerTooltip} />
             </span>
-            <span>
-              Synthetic operational data only (Seed 42 · Europe/Istanbul) · Window:{" "}
-              <strong className="font-medium text-ink-secondary tabular-nums">
-                {startDate} – {endDate}
-              </strong>
+            <span className="tabular-nums">
+              {formatDateLocalized(startDate, language)} – {formatDateLocalized(endDate, language)}
             </span>
           </div>
         </footer>

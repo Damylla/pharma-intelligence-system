@@ -10,8 +10,14 @@ import {
   Truck,
 } from "lucide-react";
 import { useApp } from "@/context/AppContext";
+import {
+  formatCurrency,
+  formatDateLocalized,
+  formatNum,
+  translateStatus,
+} from "@/i18n/formatters";
 import { api } from "@/lib/api";
-import { cn, formatNumber, formatTRY } from "@/lib/utils";
+import { cn } from "@/lib/utils";
 import {
   Badge,
   Button,
@@ -92,7 +98,7 @@ interface SalePreview {
 }
 
 export default function TransactionCenter() {
-  const { referenceDate, pushToast } = useApp();
+  const { language, t, referenceDate, pushToast } = useApp();
   const [mode, setMode] = useState<"sale" | "purchase">("sale");
   const [historyTab, setHistoryTab] = useState<"sales" | "purchases" | "movements">("sales");
   const [products, setProducts] = useState<ProductOption[]>([]);
@@ -101,13 +107,11 @@ export default function TransactionCenter() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  // Sale Builder State
   const [saleSearch, setSaleSearch] = useState("");
   const [saleItems, setSaleItems] = useState<{ product_id: number; quantity: number }[]>([]);
   const [preview, setPreview] = useState<SalePreview | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
-  // Purchase Builder State
   const [supplierId, setSupplierId] = useState<string>("");
   const [purchaseSearch, setPurchaseSearch] = useState("");
   const [purchaseLines, setPurchaseLines] = useState<
@@ -132,7 +136,7 @@ export default function TransactionCenter() {
       }
       setRecent(recRes);
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Failed to initialize Transaction Center.");
+      setError(e instanceof Error ? e.message : t.common.loadErrorTitle);
     } finally {
       setLoading(false);
     }
@@ -150,10 +154,7 @@ export default function TransactionCenter() {
   const filteredSaleProducts = useMemo(() => {
     const q = saleSearch.trim().toLowerCase();
     const list = products.filter(
-      (p) =>
-        !q ||
-        p.product_name.toLowerCase().includes(q) ||
-        p.barcode.toLowerCase().includes(q)
+      (p) => !q || p.product_name.toLowerCase().includes(q) || p.barcode.toLowerCase().includes(q)
     );
     return list.slice(0, 8);
   }, [products, saleSearch]);
@@ -161,10 +162,7 @@ export default function TransactionCenter() {
   const filteredPurchaseProducts = useMemo(() => {
     const q = purchaseSearch.trim().toLowerCase();
     const list = products.filter(
-      (p) =>
-        !q ||
-        p.product_name.toLowerCase().includes(q) ||
-        p.barcode.toLowerCase().includes(q)
+      (p) => !q || p.product_name.toLowerCase().includes(q) || p.barcode.toLowerCase().includes(q)
     );
     return list.slice(0, 8);
   }, [products, purchaseSearch]);
@@ -192,8 +190,8 @@ export default function TransactionCenter() {
     } catch (e) {
       pushToast({
         variant: "error",
-        title: "Preview failed",
-        description: e instanceof Error ? e.message : "Unable to preview FEFO allocation",
+        title: t.transactions.toasts.previewFail,
+        description: e instanceof Error ? e.message : "",
       });
     }
   };
@@ -208,8 +206,8 @@ export default function TransactionCenter() {
       );
       pushToast({
         variant: "success",
-        title: `Sale #${res.sale_id} committed`,
-        description: `${formatTRY(res.total_revenue)} · ${res.message}`,
+        title: t.transactions.toasts.saleOk(res.sale_id),
+        description: formatCurrency(res.total_revenue, language),
       });
       setSaleItems([]);
       setPreview(null);
@@ -217,8 +215,8 @@ export default function TransactionCenter() {
     } catch (e) {
       pushToast({
         variant: "error",
-        title: "Sale rolled back by PostgreSQL",
-        description: e instanceof Error ? e.message : "Transaction rejected",
+        title: t.transactions.toasts.saleFail,
+        description: e instanceof Error ? e.message : "",
       });
     } finally {
       setSubmitting(false);
@@ -255,16 +253,16 @@ export default function TransactionCenter() {
       );
       pushToast({
         variant: "success",
-        title: `Purchase #${res.purchase_id} recorded`,
-        description: `${formatTRY(res.total_cost)} · ${res.message}`,
+        title: t.transactions.toasts.purchOk(res.purchase_id),
+        description: formatCurrency(res.total_cost, language),
       });
       setPurchaseLines([]);
       await loadAll();
     } catch (e) {
       pushToast({
         variant: "error",
-        title: "Purchase rolled back by PostgreSQL",
-        description: e instanceof Error ? e.message : "Transaction rejected",
+        title: t.transactions.toasts.purchFail,
+        description: e instanceof Error ? e.message : "",
       });
     } finally {
       setSubmitting(false);
@@ -274,28 +272,24 @@ export default function TransactionCenter() {
   if (loading && !recent) {
     return (
       <div>
-        <PageHeader
-          eyebrow="Operations & Data"
-          title="Transaction Center"
-          description="Execute atomic multi-product FEFO sales and supplier purchases directly through PostgreSQL functions."
-        />
+        <PageHeader title={t.transactions.title} description={t.transactions.subtitle} />
         <PageSkeleton />
       </div>
     );
   }
 
   if (error || !recent) {
-    return <ErrorState message={error ?? "Unable to load Transaction Center."} onRetry={loadAll} />;
+    return <ErrorState message={error ?? t.common.loadErrorTitle} onRetry={loadAll} />;
   }
 
   const purchaseTotal = purchaseLines.reduce((acc, l) => acc + l.quantity * l.unit_cost, 0);
+  const tr = language === "tr";
 
   return (
     <div className="space-y-6">
       <PageHeader
-        eyebrow="Operations & Data"
-        title="Transaction Center"
-        description="Process validated multi-product sales (FEFO allocation) and supplier purchases atomically via PostgreSQL register_sale() and register_purchase()."
+        title={t.transactions.title}
+        description={t.transactions.subtitle}
         actions={
           <div className="inline-flex rounded-xl border border-hairline bg-surface-subtle p-0.5 text-[12.5px]">
             <button
@@ -307,7 +301,7 @@ export default function TransactionCenter() {
               )}
             >
               <ShoppingCart className="h-3.5 w-3.5" />
-              FEFO Sale
+              {t.transactions.saleMode}
             </button>
             <button
               type="button"
@@ -318,7 +312,7 @@ export default function TransactionCenter() {
               )}
             >
               <Truck className="h-3.5 w-3.5" />
-              Supplier Purchase
+              {t.transactions.purchaseMode}
             </button>
           </div>
         }
@@ -326,17 +320,13 @@ export default function TransactionCenter() {
 
       {mode === "sale" ? (
         <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
-          {/* Product Picker */}
           <Card className="p-5 lg:col-span-5">
-            <SectionHeader
-              title="1. Select Products for Basket"
-              subtitle="Live catalog search — click to add to customer basket"
-            />
+            <SectionHeader title={t.transactions.step1Sale} subtitle={t.transactions.step1SaleSub} />
             <input
               type="search"
               value={saleSearch}
               onChange={(e) => setSaleSearch(e.target.value)}
-              placeholder="Search by product name or barcode..."
+              placeholder={t.transactions.searchProducts}
               className="mb-3 h-9 w-full rounded-xl border border-hairline-strong bg-surface-subtle px-3 text-[13px] text-ink"
             />
             <div className="divide-y divide-hairline rounded-xl border border-hairline overflow-hidden">
@@ -348,30 +338,31 @@ export default function TransactionCenter() {
                   <div className="min-w-0">
                     <p className="truncate font-medium text-ink">{p.product_name}</p>
                     <p className="text-[11px] text-ink-tertiary tabular-nums">
-                      {formatTRY(p.selling_price)} · Avail: {p.available_stock}{" "}
-                      {!p.is_active && "· Inactive"}
+                      {formatCurrency(p.selling_price, language)} · {t.transactions.availPrefix}:{" "}
+                      {formatNum(p.available_stock, language)}{" "}
+                      {!p.is_active && `· ${translateStatus("Inactive", language)}`}
                     </p>
                   </div>
                   <Button size="sm" variant="secondary" onClick={() => addSaleProduct(p)}>
                     <Plus className="h-3.5 w-3.5" />
-                    Add
+                    {t.transactions.add}
                   </Button>
                 </div>
               ))}
             </div>
           </Card>
 
-          {/* Basket & FEFO Preview */}
           <Card className="p-5 lg:col-span-7 flex flex-col justify-between">
             <div>
               <SectionHeader
-                title="2. Multi-Product Basket & FEFO Allocation Preview"
-                subtitle="PostgreSQL automatically allocates earliest-expiring valid batches and rolls back atomically on any failure."
+                title={t.transactions.step2Sale}
+                subtitle={t.transactions.step2SaleSub}
+                tooltip={t.transactions.step2SaleTip}
               />
 
               {saleItems.length === 0 ? (
                 <div className="rounded-xl border border-dashed border-hairline-strong py-12 text-center text-[13px] text-ink-secondary">
-                  Add one or more products from the left panel to build a multi-product sale.
+                  {t.transactions.emptyBasket}
                 </div>
               ) : (
                 <div className="space-y-3">
@@ -384,10 +375,11 @@ export default function TransactionCenter() {
                       >
                         <div className="min-w-0 flex-1">
                           <p className="font-medium text-ink text-[13px]">
-                            {p?.product_name ?? `Product #${item.product_id}`}
+                            {p?.product_name ?? `#${item.product_id}`}
                           </p>
                           <p className="text-[11.5px] text-ink-tertiary tabular-nums">
-                            Unit price {formatTRY(p?.selling_price)} · Eligible stock: {p?.available_stock ?? 0}
+                            {formatCurrency(p?.selling_price, language)} · {t.transactions.availPrefix}:{" "}
+                            {formatNum(p?.available_stock ?? 0, language)}
                           </p>
                         </div>
                         <div className="flex items-center gap-2">
@@ -415,6 +407,7 @@ export default function TransactionCenter() {
                                 prev.filter((x) => x.product_id !== item.product_id)
                               );
                             }}
+                            aria-label={t.common.close}
                             className="rounded-lg p-1.5 text-ink-tertiary hover:bg-semantic-danger-bg hover:text-semantic-danger"
                           >
                             <Trash2 className="h-3.5 w-3.5" />
@@ -433,17 +426,19 @@ export default function TransactionCenter() {
                           : "border-semantic-danger/35 bg-semantic-danger-bg/50"
                       )}
                     >
-                      <div className="flex items-center justify-between">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
                         <span className="inline-flex items-center gap-1.5 font-semibold text-ink">
                           {preview.can_commit ? (
                             <CheckCircle2 className="h-4 w-4 text-semantic-positive" />
                           ) : (
                             <AlertCircle className="h-4 w-4 text-semantic-danger" />
                           )}
-                          {preview.can_commit ? "FEFO Allocation Ready" : "Allocation Blocked"}
+                          {preview.can_commit ? t.transactions.fefoReady : t.transactions.fefoBlocked}
                         </span>
                         <span className="font-semibold text-ink tabular-nums">
-                          Total: {formatTRY(preview.total_revenue)} (Est. Profit {formatTRY(preview.estimated_gross_profit)})
+                          {t.transactions.total}: {formatCurrency(preview.total_revenue, language)} (
+                          {t.transactions.estProfit}{" "}
+                          {formatCurrency(preview.estimated_gross_profit, language)})
                         </span>
                       </div>
 
@@ -459,12 +454,18 @@ export default function TransactionCenter() {
                         <div className="mt-3 space-y-1.5 border-t border-hairline pt-2.5">
                           {preview.lines.flatMap((l) =>
                             l.allocations.map((a) => (
-                              <div key={`${l.product_id}-${a.batch_id}`} className="flex justify-between text-[12px] text-ink-secondary tabular-nums">
+                              <div
+                                key={`${l.product_id}-${a.batch_id}`}
+                                className="flex flex-wrap justify-between gap-2 text-[12px] text-ink-secondary tabular-nums"
+                              >
                                 <span>
-                                  {l.product_name} → <span className="font-mono">{a.lot_number}</span> (exp {a.expiry_date})
+                                  {l.product_name} → <span className="font-mono">{a.lot_number}</span> (
+                                  {formatDateLocalized(a.expiry_date, language)})
                                 </span>
                                 <span>
-                                  {a.allocated_quantity} × {formatTRY(a.unit_price)} (cost {formatTRY(a.unit_cost)})
+                                  {formatNum(a.allocated_quantity, language)} ×{" "}
+                                  {formatCurrency(a.unit_price, language)} ({t.transactions.cost}{" "}
+                                  {formatCurrency(a.unit_cost, language)})
                                 </span>
                               </div>
                             ))
@@ -480,11 +481,11 @@ export default function TransactionCenter() {
             <div className="mt-5 flex flex-wrap justify-end gap-2 border-t border-hairline pt-4">
               <Button variant="secondary" disabled={!saleItems.length} onClick={runPreview}>
                 <Eye className="h-3.5 w-3.5" />
-                Preview FEFO Allocation
+                {t.transactions.previewBtn}
               </Button>
               <Button variant="primary" disabled={!saleItems.length || submitting} onClick={commitSale}>
                 <ArrowLeftRight className="h-3.5 w-3.5" />
-                {submitting ? "Committing..." : "Commit Sale to PostgreSQL"}
+                {submitting ? t.transactions.committing : t.transactions.commitSaleBtn}
               </Button>
             </div>
           </Card>
@@ -492,9 +493,11 @@ export default function TransactionCenter() {
       ) : (
         <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
           <Card className="p-5 lg:col-span-5">
-            <SectionHeader title="1. Supplier & Products" subtitle="Choose supplier and add received batch items" />
+            <SectionHeader title={t.transactions.step1Purch} subtitle={t.transactions.step1PurchSub} />
             <label className="mb-3 block">
-              <span className="mb-1 block text-[12px] font-medium text-ink-secondary">Supplier</span>
+              <span className="mb-1 block text-[12px] font-medium text-ink-secondary">
+                {t.transactions.supplierLabel}
+              </span>
               <select
                 value={supplierId}
                 onChange={(e) => setSupplierId(e.target.value)}
@@ -511,7 +514,7 @@ export default function TransactionCenter() {
               type="search"
               value={purchaseSearch}
               onChange={(e) => setPurchaseSearch(e.target.value)}
-              placeholder="Search products to receive..."
+              placeholder={t.transactions.searchProducts}
               className="mb-3 h-9 w-full rounded-xl border border-hairline-strong bg-surface-subtle px-3 text-[13px] text-ink"
             />
             <div className="divide-y divide-hairline rounded-xl border border-hairline overflow-hidden">
@@ -526,7 +529,7 @@ export default function TransactionCenter() {
                   </div>
                   <Button size="sm" variant="secondary" onClick={() => addPurchaseProduct(p)}>
                     <Plus className="h-3.5 w-3.5" />
-                    Add Lot
+                    {t.transactions.addLot}
                   </Button>
                 </div>
               ))}
@@ -535,13 +538,10 @@ export default function TransactionCenter() {
 
           <Card className="p-5 lg:col-span-7 flex flex-col justify-between">
             <div>
-              <SectionHeader
-                title="2. Incoming Batches & Acquisition Costs"
-                subtitle="PostgreSQL trigger trg_purchase_inventory rejects expired batches and auto-creates inventory_batches + PURCHASE stock_movements."
-              />
+              <SectionHeader title={t.transactions.step2Purch} subtitle={t.transactions.step2PurchSub} />
               {purchaseLines.length === 0 ? (
                 <div className="rounded-xl border border-dashed border-hairline-strong py-12 text-center text-[13px] text-ink-secondary">
-                  Add products from the left panel to register a multi-item supplier purchase.
+                  {t.transactions.emptyPurchase}
                 </div>
               ) : (
                 <div className="space-y-3">
@@ -551,11 +551,12 @@ export default function TransactionCenter() {
                       <div key={idx} className="rounded-xl border border-hairline bg-surface-subtle/60 p-3.5 space-y-2.5">
                         <div className="flex items-center justify-between">
                           <span className="font-medium text-ink text-[13px]">
-                            {p?.product_name ?? `Product #${line.product_id}`}
+                            {p?.product_name ?? `#${line.product_id}`}
                           </span>
                           <button
                             type="button"
                             onClick={() => setPurchaseLines((prev) => prev.filter((_, i) => i !== idx))}
+                            aria-label={t.common.close}
                             className="text-ink-tertiary hover:text-semantic-danger"
                           >
                             <Trash2 className="h-3.5 w-3.5" />
@@ -563,7 +564,7 @@ export default function TransactionCenter() {
                         </div>
                         <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4 text-[12px]">
                           <label>
-                            <span className="text-ink-tertiary">Lot Number</span>
+                            <span className="text-ink-tertiary">{t.transactions.lotNumber}</span>
                             <input
                               value={line.lot_number}
                               onChange={(e) =>
@@ -575,7 +576,7 @@ export default function TransactionCenter() {
                             />
                           </label>
                           <label>
-                            <span className="text-ink-tertiary">Expiry Date</span>
+                            <span className="text-ink-tertiary">{t.transactions.expiryDate}</span>
                             <input
                               type="date"
                               value={line.expiry_date}
@@ -588,21 +589,23 @@ export default function TransactionCenter() {
                             />
                           </label>
                           <label>
-                            <span className="text-ink-tertiary">Quantity</span>
+                            <span className="text-ink-tertiary">{t.transactions.quantity}</span>
                             <input
                               type="number"
                               min={1}
                               value={line.quantity}
                               onChange={(e) =>
                                 setPurchaseLines((prev) =>
-                                  prev.map((x, i) => (i === idx ? { ...x, quantity: Math.max(1, Number(e.target.value) || 1) } : x))
+                                  prev.map((x, i) =>
+                                    i === idx ? { ...x, quantity: Math.max(1, Number(e.target.value) || 1) } : x
+                                  )
                                 )
                               }
                               className="mt-0.5 h-8 w-full rounded-lg border border-hairline-strong bg-surface px-2 text-right text-ink tabular-nums"
                             />
                           </label>
                           <label>
-                            <span className="text-ink-tertiary">Unit Cost (TRY)</span>
+                            <span className="text-ink-tertiary">{t.transactions.unitCost}</span>
                             <input
                               type="number"
                               step="0.01"
@@ -610,7 +613,9 @@ export default function TransactionCenter() {
                               value={line.unit_cost}
                               onChange={(e) =>
                                 setPurchaseLines((prev) =>
-                                  prev.map((x, i) => (i === idx ? { ...x, unit_cost: Math.max(0, Number(e.target.value) || 0) } : x))
+                                  prev.map((x, i) =>
+                                    i === idx ? { ...x, unit_cost: Math.max(0, Number(e.target.value) || 0) } : x
+                                  )
                                 )
                               }
                               className="mt-0.5 h-8 w-full rounded-lg border border-hairline-strong bg-surface px-2 text-right text-ink tabular-nums"
@@ -626,41 +631,41 @@ export default function TransactionCenter() {
 
             <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-hairline pt-4">
               <span className="text-[13px] font-semibold text-ink tabular-nums">
-                Total Purchase Cost: {formatTRY(purchaseTotal)}
+                {t.transactions.totalPurchaseCost}: {formatCurrency(purchaseTotal, language)}
               </span>
               <Button variant="primary" disabled={!purchaseLines.length || submitting} onClick={commitPurchase}>
                 <Truck className="h-3.5 w-3.5" />
-                {submitting ? "Recording..." : "Commit Purchase to PostgreSQL"}
+                {submitting ? t.transactions.committing : t.transactions.commitPurchaseBtn}
               </Button>
             </div>
           </Card>
         </div>
       )}
 
-      {/* Recent Activity & Movement Ledger */}
+      {/* Recent Activity */}
       <Card className="p-5 sm:p-6">
         <SectionHeader
-          title="Recent Database Transactions & Stock Movement Audit Trail"
-          subtitle="Immutable historical ledger protected against silent UPDATE/DELETE by PostgreSQL triggers."
+          title={t.transactions.historyTitle}
+          subtitle={t.transactions.historySub}
           action={
             <div className="inline-flex rounded-xl border border-hairline bg-surface-subtle p-0.5 text-[12px]">
               {(
                 [
-                  { id: "sales", label: "Recent Sales" },
-                  { id: "purchases", label: "Recent Purchases" },
-                  { id: "movements", label: "Stock Movements" },
+                  { id: "sales", label: t.transactions.tabs.sales },
+                  { id: "purchases", label: t.transactions.tabs.purchases },
+                  { id: "movements", label: t.transactions.tabs.movements },
                 ] as const
-              ).map((t) => (
+              ).map((tb) => (
                 <button
-                  key={t.id}
+                  key={tb.id}
                   type="button"
-                  onClick={() => setHistoryTab(t.id)}
+                  onClick={() => setHistoryTab(tb.id)}
                   className={cn(
                     "rounded-lg px-3 py-1 font-medium",
-                    historyTab === t.id ? "bg-titanium text-ink shadow-sm" : "text-ink-secondary hover:text-ink"
+                    historyTab === tb.id ? "bg-titanium text-ink shadow-sm" : "text-ink-secondary hover:text-ink"
                   )}
                 >
-                  {t.label}
+                  {tb.label}
                 </button>
               ))}
             </div>
@@ -672,12 +677,12 @@ export default function TransactionCenter() {
             <table className="w-full text-left text-[12.5px]">
               <thead>
                 <tr className="border-b border-hairline bg-surface-subtle text-[11px] uppercase text-ink-tertiary">
-                  <th className="px-4 py-2.5">Sale ID</th>
-                  <th className="px-4 py-2.5">Timestamp</th>
-                  <th className="px-4 py-2.5 text-right">SKUs / Batches</th>
-                  <th className="px-4 py-2.5 text-right">Units</th>
-                  <th className="px-4 py-2.5 text-right">Revenue</th>
-                  <th className="px-4 py-2.5 text-right">Gross Profit</th>
+                  <th className="px-4 py-2.5">{tr ? "Satış No" : "Sale ID"}</th>
+                  <th className="px-4 py-2.5">{tr ? "Tarih" : "Timestamp"}</th>
+                  <th className="px-4 py-2.5 text-right">{tr ? "Ürün / Parti" : "Items / Batches"}</th>
+                  <th className="px-4 py-2.5 text-right">{t.overview.cols.units}</th>
+                  <th className="px-4 py-2.5 text-right">{t.common.revenue}</th>
+                  <th className="px-4 py-2.5 text-right">{t.common.grossProfit}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-hairline tabular-nums">
@@ -685,10 +690,14 @@ export default function TransactionCenter() {
                   <tr key={s.sale_id} className="hover:bg-surface-subtle/60">
                     <td className="px-4 py-2.5 font-mono font-medium">#{s.sale_id}</td>
                     <td className="px-4 py-2.5 text-ink-secondary">{s.sold_at.replace("T", " ").slice(0, 19)}</td>
-                    <td className="px-4 py-2.5 text-right">{s.distinct_products} / {s.batch_allocations}</td>
-                    <td className="px-4 py-2.5 text-right">{formatNumber(s.total_units)}</td>
-                    <td className="px-4 py-2.5 text-right font-medium">{formatTRY(s.total_revenue)}</td>
-                    <td className="px-4 py-2.5 text-right text-semantic-positive">{formatTRY(s.gross_profit)}</td>
+                    <td className="px-4 py-2.5 text-right">
+                      {formatNum(s.distinct_products, language)} / {formatNum(s.batch_allocations, language)}
+                    </td>
+                    <td className="px-4 py-2.5 text-right">{formatNum(s.total_units, language)}</td>
+                    <td className="px-4 py-2.5 text-right font-medium">{formatCurrency(s.total_revenue, language)}</td>
+                    <td className="px-4 py-2.5 text-right text-semantic-positive">
+                      {formatCurrency(s.gross_profit, language)}
+                    </td>
                   </tr>
                 ))}
               </tbody>
@@ -699,12 +708,12 @@ export default function TransactionCenter() {
             <table className="w-full text-left text-[12.5px]">
               <thead>
                 <tr className="border-b border-hairline bg-surface-subtle text-[11px] uppercase text-ink-tertiary">
-                  <th className="px-4 py-2.5">Purchase ID</th>
-                  <th className="px-4 py-2.5">Timestamp</th>
-                  <th className="px-4 py-2.5">Supplier</th>
-                  <th className="px-4 py-2.5 text-right">Batches</th>
-                  <th className="px-4 py-2.5 text-right">Units</th>
-                  <th className="px-4 py-2.5 text-right">Total Cost</th>
+                  <th className="px-4 py-2.5">{tr ? "Alış No" : "Purchase ID"}</th>
+                  <th className="px-4 py-2.5">{tr ? "Tarih" : "Timestamp"}</th>
+                  <th className="px-4 py-2.5">{t.suppliers.cols.supplier}</th>
+                  <th className="px-4 py-2.5 text-right">{tr ? "Parti" : "Batches"}</th>
+                  <th className="px-4 py-2.5 text-right">{t.overview.cols.units}</th>
+                  <th className="px-4 py-2.5 text-right">{tr ? "Toplam Maliyet" : "Total Cost"}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-hairline tabular-nums">
@@ -713,9 +722,9 @@ export default function TransactionCenter() {
                     <td className="px-4 py-2.5 font-mono font-medium">#{p.purchase_id}</td>
                     <td className="px-4 py-2.5 text-ink-secondary">{p.purchased_at.replace("T", " ").slice(0, 19)}</td>
                     <td className="px-4 py-2.5">{p.supplier_name}</td>
-                    <td className="px-4 py-2.5 text-right">{p.batch_count}</td>
-                    <td className="px-4 py-2.5 text-right">{formatNumber(p.total_units)}</td>
-                    <td className="px-4 py-2.5 text-right font-medium">{formatTRY(p.total_cost)}</td>
+                    <td className="px-4 py-2.5 text-right">{formatNum(p.batch_count, language)}</td>
+                    <td className="px-4 py-2.5 text-right">{formatNum(p.total_units, language)}</td>
+                    <td className="px-4 py-2.5 text-right font-medium">{formatCurrency(p.total_cost, language)}</td>
                   </tr>
                 ))}
               </tbody>
@@ -726,12 +735,12 @@ export default function TransactionCenter() {
             <table className="w-full text-left text-[12.5px]">
               <thead>
                 <tr className="border-b border-hairline bg-surface-subtle text-[11px] uppercase text-ink-tertiary">
-                  <th className="px-4 py-2.5">Movement</th>
-                  <th className="px-4 py-2.5">Timestamp</th>
-                  <th className="px-4 py-2.5">Type</th>
-                  <th className="px-4 py-2.5">Product</th>
+                  <th className="px-4 py-2.5">{tr ? "Hareket" : "Movement"}</th>
+                  <th className="px-4 py-2.5">{tr ? "Tarih" : "Timestamp"}</th>
+                  <th className="px-4 py-2.5">{tr ? "Tür" : "Type"}</th>
+                  <th className="px-4 py-2.5">{t.common.product}</th>
                   <th className="px-4 py-2.5">Lot</th>
-                  <th className="px-4 py-2.5 text-right">Qty Change</th>
+                  <th className="px-4 py-2.5 text-right">{tr ? "Miktar Değişimi" : "Qty Change"}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-hairline tabular-nums">
@@ -741,13 +750,20 @@ export default function TransactionCenter() {
                     <td className="px-4 py-2.5 text-ink-secondary">{m.movement_at.replace("T", " ").slice(0, 19)}</td>
                     <td className="px-4 py-2.5">
                       <Badge tone={m.movement_type === "PURCHASE" ? "positive" : "brand"}>
-                        {m.movement_type}
+                        {translateStatus(m.movement_type, language)}
                       </Badge>
                     </td>
                     <td className="px-4 py-2.5 font-medium">{m.product_name}</td>
                     <td className="px-4 py-2.5 font-mono text-[11.5px] text-ink-secondary">{m.lot_number}</td>
-                    <td className={cn("px-4 py-2.5 text-right font-semibold", m.quantity_change > 0 ? "text-semantic-positive" : "text-ink")}>
-                      {m.quantity_change > 0 ? `+${m.quantity_change}` : m.quantity_change}
+                    <td
+                      className={cn(
+                        "px-4 py-2.5 text-right font-semibold",
+                        m.quantity_change > 0 ? "text-semantic-positive" : "text-ink"
+                      )}
+                    >
+                      {m.quantity_change > 0
+                        ? `+${formatNum(m.quantity_change, language)}`
+                        : formatNum(m.quantity_change, language)}
                     </td>
                   </tr>
                 ))}

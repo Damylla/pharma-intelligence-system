@@ -80,6 +80,34 @@ def run_explain_benchmarks() -> dict:
     Note: Planner hint toggles run strictly inside a READ ONLY rolled-back
     session and NEVER alter or drop any index on the primary database.
     """
+    # Dynamically select real, populated product_id & supplier_id (never hardcode sequence IDs!)
+    with get_analyst_engine().connect() as conn:
+        sample_product_id = int(
+            conn.execute(
+                text("""
+                    SELECT pi.product_id
+                    FROM purchase_items pi
+                    JOIN inventory_batches ib ON ib.purchase_item_id = pi.purchase_item_id
+                    JOIN sale_items si ON si.batch_id = ib.batch_id
+                    WHERE ib.quantity_on_hand > 0 AND pi.expiry_date >= DATE '2026-11-30'
+                    GROUP BY pi.product_id
+                    ORDER BY COUNT(si.sale_item_id) DESC
+                    LIMIT 1
+                """)
+            ).scalar_one()
+        )
+        sample_supplier_id = int(
+            conn.execute(
+                text("""
+                    SELECT supplier_id
+                    FROM purchases
+                    GROUP BY supplier_id
+                    ORDER BY COUNT(*) DESC
+                    LIMIT 1
+                """)
+            ).scalar_one()
+        )
+
     bench_queries = [
         (
             "B1_date_window_sales",
@@ -97,8 +125,8 @@ def run_explain_benchmarks() -> dict:
         ),
         (
             "B2_fefo_batch_lookup",
-            "FEFO Eligible Batch Selection for Single Product (idx_purchase_items_product_expiry)",
-            """SELECT
+            f"FEFO Eligible Batch Selection for Active High-Velocity SKU (product_id={sample_product_id})",
+            f"""SELECT
                 ib.batch_id,
                 pi.expiry_date,
                 ib.quantity_on_hand,
@@ -106,15 +134,15 @@ def run_explain_benchmarks() -> dict:
             FROM inventory_batches ib
             JOIN purchase_items pi ON ib.purchase_item_id = pi.purchase_item_id
             JOIN purchases pu ON pi.purchase_id = pu.purchase_id
-            WHERE pi.product_id = 12
+            WHERE pi.product_id = {sample_product_id}
               AND ib.quantity_on_hand > 0
               AND pi.expiry_date >= DATE '2026-11-30'
             ORDER BY pi.expiry_date ASC, ib.batch_id ASC""",
         ),
         (
             "B3_product_sales_history",
-            "Single-Product Historical Sales & Profit Lookup (idx_sale_items_batch)",
-            """SELECT
+            f"Single-Product Historical Sales & Profit Lookup (product_id={sample_product_id})",
+            f"""SELECT
                 s.sale_id,
                 s.sold_at,
                 si.quantity,
@@ -124,7 +152,7 @@ def run_explain_benchmarks() -> dict:
             JOIN inventory_batches ib ON ib.purchase_item_id = pi.purchase_item_id
             JOIN sale_items si ON si.batch_id = ib.batch_id
             JOIN sales s ON s.sale_id = si.sale_id
-            WHERE pi.product_id = 12
+            WHERE pi.product_id = {sample_product_id}
             ORDER BY s.sold_at DESC
             LIMIT 50""",
         ),
@@ -150,8 +178,8 @@ def run_explain_benchmarks() -> dict:
         ),
         (
             "B6_supplier_spend_window",
-            "Supplier Procurement Analysis (idx_purchases_supplier + idx_purchase_items_purchase)",
-            """SELECT
+            f"Supplier Procurement Analysis (supplier_id={sample_supplier_id})",
+            f"""SELECT
                 s.supplier_name,
                 COUNT(DISTINCT pu.purchase_id) AS orders,
                 SUM(pi.quantity) AS total_units,
@@ -159,7 +187,7 @@ def run_explain_benchmarks() -> dict:
             FROM suppliers s
             JOIN purchases pu ON pu.supplier_id = s.supplier_id
             JOIN purchase_items pi ON pi.purchase_id = pu.purchase_id
-            WHERE pu.supplier_id = 3
+            WHERE pu.supplier_id = {sample_supplier_id}
             GROUP BY s.supplier_name""",
         ),
     ]
@@ -197,6 +225,7 @@ def run_explain_benchmarks() -> dict:
 
         with eng.connect() as conn:
             conn.execute(text("SET TRANSACTION READ ONLY"))
+            actual_rows = len(conn.execute(text(sql)).all())
             # Warmup
             conn.execute(text(f"EXPLAIN (ANALYZE, BUFFERS) {sql}")).all()
             for _ in range(3):
@@ -227,6 +256,7 @@ def run_explain_benchmarks() -> dict:
             {
                 "code": code,
                 "title": title,
+                "rows_returned": actual_rows,
                 "indexed_median_ms": idx_med,
                 "seq_scan_median_ms": seq_med,
                 "speedup_factor": speedup,
@@ -236,7 +266,7 @@ def run_explain_benchmarks() -> dict:
             }
         )
         print(
-            f"  [{code}] Indexed: {idx_med:7.3f} ms | Seq-Scan: {seq_med:7.3f} ms | "
+            f"  [{code}] rows={actual_rows:3d} | Indexed: {idx_med:7.3f} ms | Seq-Scan: {seq_med:7.3f} ms | "
             f"Speedup: {speedup:5.2f}x | IndexUsed: {results[-1]['indexed_uses_index']}"
         )
 
@@ -259,12 +289,12 @@ def run_explain_benchmarks() -> dict:
         "",
         "## Summary of Measured Execution Times (TC-039 & TC-040)",
         "",
-        "| Benchmark | Scenario | Indexed Median (ms) | Seq-Scan Median (ms) | Speedup | Planner Used Index? |",
-        "|---|---|---:|---:|---:|:---:|",
+        "| Benchmark | Scenario | Rows | Indexed Median (ms) | Seq-Scan Median (ms) | Speedup | Planner Used Index? |",
+        "|---|---|---:|---:|---:|---:|:---:|",
     ]
     for r in results:
         md.append(
-            f"| `{r['code']}` | {r['title']} | {r['indexed_median_ms']:.3f} | "
+            f"| `{r['code']}` | {r['title']} | {r['rows_returned']} | {r['indexed_median_ms']:.3f} | "
             f"{r['seq_scan_median_ms']:.3f} | {r['speedup_factor']:.2f}x | "
             f"{'Yes' if r['indexed_uses_index'] else 'No (Full Scan Optimal)'} |"
         )

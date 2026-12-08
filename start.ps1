@@ -59,7 +59,21 @@ $FrontendProc = Start-Process -FilePath "cmd.exe" `
     -WorkingDirectory $ProjectRoot `
     -PassThru
 
-Start-Sleep -Seconds 3
+# Wait for both endpoints to become ready (up to 15 seconds)
+$ready = $false
+for ($i = 0; $i -lt 15; $i++) {
+    Start-Sleep -Seconds 1
+    try {
+        $apiOk = (Invoke-WebRequest -Uri "http://127.0.0.1:8000/api/ping" -UseBasicParsing -TimeoutSec 2).StatusCode -eq 200
+        $uiOk = (Invoke-WebRequest -Uri "http://127.0.0.1:5173" -UseBasicParsing -TimeoutSec 2).StatusCode -eq 200
+        if ($apiOk -and $uiOk) { $ready = $true; break }
+    } catch { }
+}
+if ($ready) {
+    Write-Host "[OK] Backend (http://127.0.0.1:8000) and frontend (http://127.0.0.1:5173) are ready." -ForegroundColor Green
+} else {
+    Write-Host "[WARN] One or both services took longer than 15s to respond; check the server windows." -ForegroundColor Yellow
+}
 
 if (-not $NoBrowser) {
     Start-Process "http://localhost:5173"

@@ -10,8 +10,17 @@ import {
   YAxis,
 } from "recharts";
 import { AlertCircle, Award, CalendarRange, TrendingUp } from "lucide-react";
+import { useApp } from "@/context/AppContext";
+import {
+  formatCurrency,
+  formatDateLocalized,
+  formatNum,
+  formatPercent,
+  translateCategory,
+  translateModel,
+} from "@/i18n/formatters";
 import { api } from "@/lib/api";
-import { cn, formatNumber, formatPct, formatTRY } from "@/lib/utils";
+import { cn } from "@/lib/utils";
 import {
   Badge,
   Card,
@@ -38,6 +47,7 @@ interface ForecastResponse {
     selected_model_id: string;
     selection_criterion: string;
     wape_improvement_vs_seasonal_naive_pts: number;
+    test_interval_80_coverage_pct?: number;
     interval_method: string;
     limitations_disclaimer: string;
   };
@@ -77,6 +87,7 @@ interface ForecastResponse {
 }
 
 export default function DemandForecasting() {
+  const { language, t } = useApp();
   const [categoryId, setCategoryId] = useState<string>("");
   const [target, setTarget] = useState<"units" | "revenue">("units");
   const [horizon, setHorizon] = useState<number>(30);
@@ -95,7 +106,7 @@ export default function DemandForecasting() {
       });
       setData(res);
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Failed to run demand forecasting.");
+      setError(e instanceof Error ? e.message : t.common.loadErrorTitle);
     } finally {
       setLoading(false);
     }
@@ -108,25 +119,38 @@ export default function DemandForecasting() {
   if (loading && !data) {
     return (
       <div>
-        <PageHeader
-          eyebrow="Commercial Intelligence"
-          title="Demand Forecasting"
-          description="Chronological, leakage-free time-series benchmarking with baselines, statistical/ML models, and empirical uncertainty intervals."
-        />
+        <PageHeader title={t.forecasting.title} description={t.forecasting.subtitle} />
         <PageSkeleton />
       </div>
     );
   }
 
   if (error || !data) {
-    return <ErrorState message={error ?? "Unable to load forecasting module."} onRetry={load} />;
+    return <ErrorState message={error ?? t.common.loadErrorTitle} onRetry={load} />;
   }
 
   const best = data.leaderboard[0];
-  const fmtVal = (v: number) => (target === "revenue" ? formatTRY(v, true) : `${formatNumber(v, 0)} units`);
-  const fmtExact = (v: number) => (target === "revenue" ? formatTRY(v) : `${formatNumber(v, 1)} units`);
+  const bestLoc = translateModel(
+    best.model_id,
+    best.model_name,
+    best.family,
+    best.description,
+    language
+  );
+  const scopeLabel =
+    data.meta.category_id === null
+      ? t.forecasting.allScope
+      : translateCategory(data.meta.scope, language);
 
-  // Merge last 45 days of Test backtest + forward forecast into one seamless chart
+  const fmtVal = (v: number) =>
+    target === "revenue"
+      ? formatCurrency(v, language, true)
+      : `${formatNum(v, language, 0)} ${t.common.units}`;
+  const fmtExact = (v: number) =>
+    target === "revenue"
+      ? formatCurrency(v, language)
+      : `${formatNum(v, language, 1)} ${t.common.units}`;
+
   const combinedSeries = [
     ...data.backtest_test_window.slice(-45).map((r) => ({
       date: r.date,
@@ -144,40 +168,47 @@ export default function DemandForecasting() {
     })),
   ];
 
+  const daySuffix = language === "tr" ? "g" : "d";
+  const splits = data.meta.splits;
+
   return (
     <div className="space-y-6">
       <PageHeader
-        eyebrow="Commercial Intelligence"
-        title="Demand Forecasting"
-        description={`Out-of-sample chronological evaluation and ${horizon}-day projection for ${data.meta.scope}.`}
+        title={t.forecasting.title}
+        description={t.forecasting.subtitle}
         actions={
           <div className="flex flex-wrap items-center gap-2">
             <select
-              aria-label="Forecast category scope"
+              aria-label={t.common.category}
               value={categoryId}
               onChange={(e) => setCategoryId(e.target.value)}
               className="h-9 rounded-xl border border-hairline-strong bg-surface-subtle px-3 text-[12.5px] text-ink"
             >
-              <option value="">All Categories (Storewide)</option>
+              <option value="">{t.forecasting.allScope}</option>
               {data.categories_lookup.map((c) => (
                 <option key={c.category_id} value={c.category_id}>
-                  {c.category_name}
+                  {translateCategory(c.category_name, language)}
                 </option>
               ))}
             </select>
 
             <div className="inline-flex rounded-xl border border-hairline bg-surface-subtle p-0.5 text-[12px]">
-              {(["units", "revenue"] as const).map((t) => (
+              {(
+                [
+                  { id: "units", label: t.forecasting.targetUnits },
+                  { id: "revenue", label: t.forecasting.targetRevenue },
+                ] as const
+              ).map((opt) => (
                 <button
-                  key={t}
+                  key={opt.id}
                   type="button"
-                  onClick={() => setTarget(t)}
+                  onClick={() => setTarget(opt.id)}
                   className={cn(
-                    "rounded-lg px-2.5 py-1 capitalize font-medium",
-                    target === t ? "bg-titanium text-ink shadow-sm" : "text-ink-secondary hover:text-ink"
+                    "rounded-lg px-2.5 py-1 font-medium transition-all",
+                    target === opt.id ? "bg-titanium text-ink shadow-sm" : "text-ink-secondary hover:text-ink"
                   )}
                 >
-                  {t}
+                  {opt.label}
                 </button>
               ))}
             </div>
@@ -189,11 +220,12 @@ export default function DemandForecasting() {
                   type="button"
                   onClick={() => setHorizon(h)}
                   className={cn(
-                    "rounded-lg px-2.5 py-1 font-medium",
+                    "rounded-lg px-2.5 py-1 font-medium transition-all",
                     horizon === h ? "bg-titanium text-ink shadow-sm" : "text-ink-secondary hover:text-ink"
                   )}
                 >
-                  +{h}d
+                  +{h}
+                  {daySuffix}
                 </button>
               ))}
             </div>
@@ -201,66 +233,78 @@ export default function DemandForecasting() {
         }
       />
 
-      {/* Explicit Academic / Synthetic Limitations Disclosure */}
-      <div className="flex items-start gap-3 rounded-2xl border border-semantic-warning/30 bg-semantic-warning-bg px-4 py-3 text-[12.5px] text-ink">
+      {/* Essential Synthetic-Data Honesty Disclaimer (Compact) */}
+      <div className="flex items-start gap-2.5 rounded-2xl border border-semantic-warning/25 bg-semantic-warning-bg px-4 py-2.5 text-[12.5px] text-ink">
         <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-semantic-warning" />
         <p className="leading-relaxed">
-          <strong className="font-semibold">Synthetic Data Modeling Disclosure:</strong>{" "}
-          {data.meta.limitations_disclaimer}
+          <strong className="font-semibold">{t.forecasting.disclaimerTitle}:</strong>{" "}
+          {t.forecasting.disclaimerBody}
         </p>
       </div>
 
       {/* KPIs */}
       <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <KpiCard
-          label="Selected Model"
-          value={best.model_name.split(" (")[0]}
-          sublabel={best.family}
-          tooltip={data.meta.selection_criterion}
+          label={t.forecasting.kpiModel}
+          value={bestLoc.name.split(" (")[0]}
+          sublabel={bestLoc.family}
+          tooltip={t.forecasting.kpiModelTip}
           icon={<Award className="h-4 w-4" />}
           accent
         />
         <KpiCard
-          label="Out-of-Sample WAPE"
-          value={formatPct(best.test_wape_pct, 2)}
+          label={t.forecasting.kpiWape}
+          value={formatPercent(best.test_wape_pct, language, 2)}
           sublabel={
             data.meta.wape_improvement_vs_seasonal_naive_pts >= 0
-              ? `${data.meta.wape_improvement_vs_seasonal_naive_pts.toFixed(2)} pts better than 7d Seasonal Naive`
-              : `${Math.abs(data.meta.wape_improvement_vs_seasonal_naive_pts).toFixed(2)} pts vs 7d Seasonal Naive`
+              ? t.forecasting.betterThanBaseline(data.meta.wape_improvement_vs_seasonal_naive_pts)
+              : t.forecasting.vsBaseline(Math.abs(data.meta.wape_improvement_vs_seasonal_naive_pts))
           }
-          tooltip="Weighted Absolute Percentage Error on the untouched Sep–Nov 2026 test set. Preferred over MAPE because it stays well-defined even when daily category volumes are small."
+          tooltip={t.forecasting.kpiWapeTip}
           icon={<TrendingUp className="h-4 w-4" />}
         />
         <KpiCard
-          label="Test MAE / RMSE"
-          value={target === "revenue" ? formatTRY(best.test_mae, true) : `${best.test_mae.toFixed(1)} u`}
-          sublabel={`RMSE: ${target === "revenue" ? formatTRY(best.test_rmse, true) : `${best.test_rmse.toFixed(1)} units`}`}
+          label={t.forecasting.kpiMae}
+          value={
+            target === "revenue"
+              ? formatCurrency(best.test_mae, language, true)
+              : `${formatNum(best.test_mae, language, 1)} ${t.common.units}`
+          }
+          sublabel={`RMSE: ${
+            target === "revenue"
+              ? formatCurrency(best.test_rmse, language, true)
+              : `${formatNum(best.test_rmse, language, 1)} ${t.common.units}`
+          }`}
         />
         <KpiCard
-          label={`Next ${horizon}-Day Projection`}
+          label={t.forecasting.kpiProj(horizon)}
           value={fmtVal(data.forecast_totals.projected_total)}
-          sublabel={`Daily avg ${fmtVal(data.forecast_totals.projected_daily_avg)}`}
+          sublabel={`${t.forecasting.dailyAvg} ${fmtVal(data.forecast_totals.projected_daily_avg)}`}
           icon={<CalendarRange className="h-4 w-4" />}
         />
       </section>
 
-      {/* Main Backtest + Forward Forecast Chart with 80% Empirical Uncertainty Band */}
+      {/* Main Backtest + Forward Forecast Chart */}
       <ChartCard
-        title="Out-of-Sample Test Backtest & Forward Projection (with 80% Uncertainty Band)"
-        subtitle={`${data.meta.scope} · Last 45 days of untouched Test window (Actual vs Model) followed by ${horizon}-day projection starting 2026-12-01`}
+        title={t.forecasting.chartTitle}
+        subtitle={t.forecasting.chartSub(
+          scopeLabel,
+          horizon,
+          data.meta.test_interval_80_coverage_pct
+        )}
         action={
           <div className="flex flex-wrap items-center gap-4 text-[12px] text-ink-secondary">
             <span className="inline-flex items-center gap-1.5">
               <span className="h-2.5 w-2.5 rounded-full bg-glacier" />
-              Actual (Test)
+              {t.forecasting.legendActual}
             </span>
             <span className="inline-flex items-center gap-1.5">
               <span className="h-2.5 w-2.5 rounded-full bg-brand" />
-              Model Backtest / Forecast
+              {t.forecasting.legendForecast}
             </span>
             <span className="inline-flex items-center gap-1.5">
               <span className="h-2.5 w-4 rounded-sm border border-brand/60 bg-brand/30" />
-              80% Interval
+              {t.forecasting.legendBand}
             </span>
           </div>
         }
@@ -270,17 +314,25 @@ export default function DemandForecasting() {
             <ComposedChart data={combinedSeries} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
               <CartesianGrid stroke="var(--chart-grid)" strokeDasharray="3 4" vertical={false} />
               <XAxis dataKey="date" tick={{ fill: "var(--chart-tick)", fontSize: 11 }} axisLine={false} tickLine={false} minTickGap={22} />
-              <YAxis tickFormatter={(v) => (target === "revenue" ? formatTRY(Number(v), true) : formatNumber(Number(v)))} tick={{ fill: "var(--chart-tick)", fontSize: 11 }} axisLine={false} tickLine={false} width={66} />
+              <YAxis
+                tickFormatter={(v) =>
+                  target === "revenue" ? formatCurrency(Number(v), language, true) : formatNum(Number(v), language)
+                }
+                tick={{ fill: "var(--chart-tick)", fontSize: 11 }}
+                axisLine={false}
+                tickLine={false}
+                width={70}
+              />
               <Tooltip
                 contentStyle={chartTooltipStyle}
                 formatter={(val: unknown, name: string) => {
                   if (Array.isArray(val)) {
-                    return [`${fmtExact(Number(val[0]))} – ${fmtExact(Number(val[1]))}`, "80% Prediction Interval"];
+                    return [`${fmtExact(Number(val[0]))} – ${fmtExact(Number(val[1]))}`, t.forecasting.legendBand];
                   }
                   if (val === null || val === undefined) return ["—", name];
                   return [
                     fmtExact(Number(val)),
-                    name === "actual" ? "Actual" : name === "backtest_pred" ? "Backtest Prediction" : "Forward Forecast",
+                    name === "actual" ? t.forecasting.legendActual : t.forecasting.legendForecast,
                   ];
                 }}
               />
@@ -293,44 +345,65 @@ export default function DemandForecasting() {
         </div>
       </ChartCard>
 
-      {/* Chronological Split + Out-of-Sample Benchmark Table */}
+      {/* Model Comparison Leaderboard */}
       <Card className="p-5 sm:p-6">
         <SectionHeader
-          title="Chronological Out-of-Sample Model Comparison"
-          subtitle={`Train: ${data.meta.splits.train.start}–${data.meta.splits.train.end} (${data.meta.splits.train.days}d) · Validation: ${data.meta.splits.validation.start}–${data.meta.splits.validation.end} (${data.meta.splits.validation.days}d) · Test: ${data.meta.splits.test.start}–${data.meta.splits.test.end} (${data.meta.splits.test.days}d)`}
+          title={t.forecasting.leaderboardTitle}
+          subtitle={t.forecasting.leaderboardSub(
+            `${formatDateLocalized(splits.train.start, language)} – ${formatDateLocalized(splits.train.end, language)}`,
+            `${formatDateLocalized(splits.validation.start, language)} – ${formatDateLocalized(splits.validation.end, language)}`,
+            `${formatDateLocalized(splits.test.start, language)} – ${formatDateLocalized(splits.test.end, language)}`
+          )}
         />
 
         <div className="overflow-x-auto rounded-2xl border border-hairline">
           <table className="w-full text-left text-[13px]">
             <thead>
               <tr className="border-b border-hairline bg-surface-subtle text-[11px] uppercase tracking-wider text-ink-tertiary">
-                <th className="px-4 py-3">Model</th>
-                <th className="px-4 py-3">Family</th>
-                <th className="px-4 py-3 text-right">Val WAPE</th>
-                <th className="px-4 py-3 text-right">Test WAPE</th>
-                <th className="px-4 py-3 text-right">Test MAE</th>
-                <th className="px-4 py-3 text-right">Test RMSE</th>
-                <th className="px-4 py-3 text-right">Bias</th>
+                <th className="px-4 py-3">{t.forecasting.cols.model}</th>
+                <th className="px-4 py-3">{t.forecasting.cols.family}</th>
+                <th className="px-4 py-3 text-right">{t.forecasting.cols.valWape}</th>
+                <th className="px-4 py-3 text-right">{t.forecasting.cols.testWape}</th>
+                <th className="px-4 py-3 text-right">{t.forecasting.cols.testMae}</th>
+                <th className="px-4 py-3 text-right">{t.forecasting.cols.testRmse}</th>
+                <th className="px-4 py-3 text-right">{t.forecasting.cols.bias}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-hairline">
-              {data.leaderboard.map((row, idx) => (
-                <tr key={row.model_id} className={cn("hover:bg-surface-subtle/70", idx === 0 && "bg-brand-mist/25")}>
-                  <td className="px-4 py-3">
-                    <div className="flex items-center gap-2">
-                      <span className="font-medium text-ink">{row.model_name}</span>
-                      {idx === 0 && <Badge tone="brand">Selected</Badge>}
-                    </div>
-                    <p className="mt-0.5 text-[11.5px] text-ink-tertiary">{row.description}</p>
-                  </td>
-                  <td className="px-4 py-3 text-ink-secondary">{row.family}</td>
-                  <td className="px-4 py-3 text-right tabular-nums">{formatPct(row.val_wape_pct, 2)}</td>
-                  <td className="px-4 py-3 text-right tabular-nums font-semibold text-ink">{formatPct(row.test_wape_pct, 2)}</td>
-                  <td className="px-4 py-3 text-right tabular-nums">{target === "revenue" ? formatTRY(row.test_mae) : row.test_mae.toFixed(2)}</td>
-                  <td className="px-4 py-3 text-right tabular-nums">{target === "revenue" ? formatTRY(row.test_rmse) : row.test_rmse.toFixed(2)}</td>
-                  <td className="px-4 py-3 text-right tabular-nums text-ink-secondary">{row.test_bias > 0 ? `+${row.test_bias.toFixed(1)}` : row.test_bias.toFixed(1)}</td>
-                </tr>
-              ))}
+              {data.leaderboard.map((row, idx) => {
+                const loc = translateModel(
+                  row.model_id,
+                  row.model_name,
+                  row.family,
+                  row.description,
+                  language
+                );
+                return (
+                  <tr key={row.model_id} className={cn("hover:bg-surface-subtle/70", idx === 0 && "bg-brand-mist/25")}>
+                    <td className="px-4 py-3">
+                      <div className="flex items-center gap-2">
+                        <span className="font-medium text-ink">{loc.name}</span>
+                        {idx === 0 && <Badge tone="brand">{t.forecasting.selectedBadge}</Badge>}
+                      </div>
+                      <p className="mt-0.5 text-[11.5px] text-ink-tertiary">{loc.desc}</p>
+                    </td>
+                    <td className="px-4 py-3 text-ink-secondary">{loc.family}</td>
+                    <td className="px-4 py-3 text-right tabular-nums">{formatPercent(row.val_wape_pct, language, 2)}</td>
+                    <td className="px-4 py-3 text-right tabular-nums font-semibold text-ink">
+                      {formatPercent(row.test_wape_pct, language, 2)}
+                    </td>
+                    <td className="px-4 py-3 text-right tabular-nums">
+                      {target === "revenue" ? formatCurrency(row.test_mae, language) : formatNum(row.test_mae, language, 2)}
+                    </td>
+                    <td className="px-4 py-3 text-right tabular-nums">
+                      {target === "revenue" ? formatCurrency(row.test_rmse, language) : formatNum(row.test_rmse, language, 2)}
+                    </td>
+                    <td className="px-4 py-3 text-right tabular-nums text-ink-secondary">
+                      {row.test_bias > 0 ? `+${formatNum(row.test_bias, language, 1)}` : formatNum(row.test_bias, language, 1)}
+                    </td>
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
         </div>

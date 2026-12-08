@@ -1,7 +1,12 @@
 import { useEffect, useState } from "react";
 import { Activity, CheckCircle2, Database, Lock, RefreshCw, ShieldCheck } from "lucide-react";
+import { useApp } from "@/context/AppContext";
+import {
+  formatNum,
+  translateQualityCheck,
+  translateStatus,
+} from "@/i18n/formatters";
 import { api } from "@/lib/api";
-import { formatNumber } from "@/lib/utils";
 import {
   Badge,
   Button,
@@ -53,6 +58,7 @@ interface SystemHealthResponse {
 }
 
 export default function SystemHealth() {
+  const { language, t } = useApp();
   const [data, setData] = useState<SystemHealthResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -64,7 +70,7 @@ export default function SystemHealth() {
       const res = await api.get<SystemHealthResponse>("/system-health");
       setData(res);
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Failed to load system health.");
+      setError(e instanceof Error ? e.message : t.common.loadErrorTitle);
     } finally {
       setLoading(false);
     }
@@ -77,100 +83,110 @@ export default function SystemHealth() {
   if (loading && !data) {
     return (
       <div>
-        <PageHeader
-          eyebrow="Operations & Data"
-          title="System Health & Database Integrity"
-          description="Live PostgreSQL connectivity, least-privilege role verification, schema catalog, and automated stock reconciliation."
-        />
+        <PageHeader title={t.health.title} description={t.health.subtitle} />
         <PageSkeleton />
       </div>
     );
   }
 
   if (error || !data) {
-    return <ErrorState message={error ?? "Unable to reach PostgreSQL health check."} onRetry={load} />;
+    return <ErrorState message={error ?? t.common.loadErrorTitle} onRetry={load} />;
   }
+
+  const tr = language === "tr";
 
   return (
     <div className="space-y-6">
       <PageHeader
-        eyebrow="Operations & Data"
-        title="System Health & Integrity"
-        description="Real-time verification of PostgreSQL connectivity, non-superuser privilege isolation, schema objects, and all 11 data-quality checks. No credentials or secrets are ever exposed."
+        title={t.health.title}
+        description={t.health.subtitle}
         actions={
           <Button variant="secondary" size="sm" onClick={load}>
             <RefreshCw className="h-3.5 w-3.5" />
-            Re-run Audit
+            {t.health.rerun}
           </Button>
         }
       />
 
       <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <KpiCard
-          label="PostgreSQL Status"
-          value={data.status === "healthy" ? "Healthy" : "Degraded"}
+          label={t.health.kpiStatus}
+          value={translateStatus(data.status === "healthy" ? "Healthy" : "Degraded", language)}
           sublabel={`PostgreSQL ${data.database.postgresql_version} · ${data.database.timezone}`}
           icon={<Activity className="h-4 w-4 text-semantic-positive" />}
           accent
         />
         <KpiCard
-          label="Schema Objects"
-          value={`${data.schema_summary.tables} Tables · ${data.schema_summary.views} Views`}
-          sublabel={`${data.schema_summary.constraints} constraints · ${data.schema_summary.indexes} indexes · ${data.schema_summary.triggers} triggers`}
+          label={t.health.kpiSchema}
+          value={
+            tr
+              ? `${data.schema_summary.tables} Tablo · ${data.schema_summary.views} Görünüm`
+              : `${data.schema_summary.tables} Tables · ${data.schema_summary.views} Views`
+          }
+          sublabel={
+            tr
+              ? `${data.schema_summary.constraints} kısıt · ${data.schema_summary.indexes} indeks · ${data.schema_summary.triggers} tetikleyici`
+              : `${data.schema_summary.constraints} constraints · ${data.schema_summary.indexes} indexes · ${data.schema_summary.triggers} triggers`
+          }
           icon={<Database className="h-4 w-4" />}
         />
         <KpiCard
-          label="Data Quality Audit"
-          value={`${data.total_violations} Violations`}
-          sublabel={`All ${data.quality_checks.length} integrity & chronology checks verified`}
+          label={t.health.kpiQuality}
+          value={`${formatNum(data.total_violations, language)} ${t.health.violationsLabel}`}
+          sublabel={
+            tr
+              ? `${data.quality_checks.length} bütünlük kontrolü doğrulandı`
+              : `All ${data.quality_checks.length} integrity checks verified`
+          }
           icon={<CheckCircle2 className="h-4 w-4 text-semantic-positive" />}
         />
         <KpiCard
-          label="Stock Reconciliation"
-          value={`${data.reconciliation.discrepant_batches} Discrepancies`}
-          sublabel={`${formatNumber(data.reconciliation.total_batches_checked)} batches · ${formatNumber(data.reconciliation.total_physical_units)} physical units`}
+          label={t.health.kpiReconcile}
+          value={`${formatNum(data.reconciliation.discrepant_batches, language)} ${t.health.discrepanciesLabel}`}
+          sublabel={`${formatNum(data.reconciliation.total_batches_checked, language)} ${t.common.batches} · ${formatNum(data.reconciliation.total_physical_units, language)} ${t.common.units}`}
           icon={<ShieldCheck className="h-4 w-4" />}
         />
       </section>
 
-      {/* Integrity & Data Quality Checks */}
       <Card className="p-5 sm:p-6">
-        <SectionHeader
-          title="Automated Database Quality & Reconciliation Checks"
-          subtitle="Live execution of all core checks from database/validation.sql"
-        />
+        <SectionHeader title={t.health.checksTitle} subtitle={t.health.checksSub} />
         <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-          {data.quality_checks.map((c) => (
-            <div
-              key={c.name}
-              className="flex items-start justify-between gap-3 rounded-xl border border-hairline bg-surface-subtle/60 p-3.5"
-            >
-              <div>
-                <p className="text-[13px] font-medium text-ink">{c.name}</p>
-                <p className="mt-0.5 text-[11.5px] text-ink-tertiary">{c.description}</p>
+          {data.quality_checks.map((c) => {
+            const loc = translateQualityCheck(c.name, c.description, language);
+            return (
+              <div
+                key={c.name}
+                className="flex items-start justify-between gap-3 rounded-xl border border-hairline bg-surface-subtle/60 p-3.5"
+              >
+                <div>
+                  <p className="text-[13px] font-medium text-ink">{loc.name}</p>
+                  <p className="mt-0.5 text-[11.5px] text-ink-tertiary">{loc.desc}</p>
+                </div>
+                <Badge tone={c.status === "PASS" ? "positive" : "danger"}>
+                  {translateStatus(c.status, language)} ({formatNum(c.violations, language)})
+                </Badge>
               </div>
-              <Badge tone={c.status === "PASS" ? "positive" : "danger"}>
-                {c.status} ({c.violations})
-              </Badge>
-            </div>
-          ))}
+            );
+          })}
         </div>
       </Card>
 
-      {/* Least-Privilege Security Architecture Proof */}
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
         <Card className="p-5 sm:p-6">
           <SectionHeader
-            title="Least-Privilege Role Architecture (ADR-003)"
-            subtitle={`Operational API runs as "${data.database.operational_role}"; SQL Lab runs as "${data.database.sql_lab_role}" (zero superuser usage).`}
+            title={t.health.securityTitle}
+            subtitle={t.health.securitySub(
+              data.database.operational_role,
+              data.database.sql_lab_role
+            )}
           />
           <div className="overflow-x-auto rounded-xl border border-hairline">
             <table className="w-full text-left text-[12.5px]">
               <thead>
                 <tr className="border-b border-hairline bg-surface-subtle text-[11px] uppercase text-ink-tertiary">
-                  <th className="px-3.5 py-2.5">PostgreSQL Role</th>
-                  <th className="px-3.5 py-2.5 text-center">Can Login</th>
-                  <th className="px-3.5 py-2.5 text-center">Superuser</th>
+                  <th className="px-3.5 py-2.5">{t.health.cols.role}</th>
+                  <th className="px-3.5 py-2.5 text-center">{t.health.cols.canLogin}</th>
+                  <th className="px-3.5 py-2.5 text-center">{t.health.cols.superuser}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-hairline">
@@ -179,12 +195,12 @@ export default function SystemHealth() {
                     <td className="px-3.5 py-2.5 font-mono font-medium text-ink">{r.rolname}</td>
                     <td className="px-3.5 py-2.5 text-center">
                       <Badge tone={r.rolcanlogin ? "brand" : "neutral"}>
-                        {r.rolcanlogin ? "LOGIN" : "NOLOGIN"}
+                        {translateStatus(r.rolcanlogin ? "LOGIN" : "NOLOGIN", language)}
                       </Badge>
                     </td>
                     <td className="px-3.5 py-2.5 text-center">
                       <Badge tone={!r.rolsuper ? "positive" : "danger"}>
-                        {r.rolsuper ? "YES" : "NO"}
+                        {translateStatus(r.rolsuper ? "YES" : "NO", language)}
                       </Badge>
                     </td>
                   </tr>
@@ -196,7 +212,7 @@ export default function SystemHealth() {
           <div className="mt-4">
             <p className="mb-2 flex items-center gap-1.5 text-[12.5px] font-medium text-ink">
               <Lock className="h-3.5 w-3.5 text-brand" />
-              SECURITY DEFINER Function Ownership & Safe search_path
+              {t.health.secdefTitle}
             </p>
             <div className="space-y-1.5">
               {data.security_definer_functions.map((f) => (
@@ -206,8 +222,8 @@ export default function SystemHealth() {
                 >
                   <span className="font-mono text-ink">{f.function_name}()</span>
                   <span className="text-ink-secondary">
-                    owner: <strong className="font-mono text-ink">{f.owner_role}</strong> (super:{" "}
-                    {String(f.owner_is_superuser)})
+                    {tr ? "sahip" : "owner"}:{" "}
+                    <strong className="font-mono text-ink">{f.owner_role}</strong>
                   </span>
                 </div>
               ))}
@@ -217,22 +233,24 @@ export default function SystemHealth() {
 
         <Card className="p-5 sm:p-6">
           <SectionHeader
-            title="Live Relational Table Row Counts"
-            subtitle={`Database: ${data.database.database_name} · Verified ${data.database.checked_at.slice(0, 19).replace("T", " ")}`}
+            title={t.health.tablesTitle}
+            subtitle={`${data.database.database_name} · ${data.database.checked_at.slice(0, 19).replace("T", " ")}`}
           />
           <div className="overflow-x-auto rounded-xl border border-hairline">
             <table className="w-full text-left text-[12.5px]">
               <thead>
                 <tr className="border-b border-hairline bg-surface-subtle text-[11px] uppercase text-ink-tertiary">
-                  <th className="px-3.5 py-2.5">Table Name</th>
-                  <th className="px-3.5 py-2.5 text-right">Records</th>
+                  <th className="px-3.5 py-2.5">{t.health.cols.table}</th>
+                  <th className="px-3.5 py-2.5 text-right">{t.health.cols.records}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-hairline tabular-nums">
-                {data.table_counts.map((t) => (
-                  <tr key={t.table_name} className="hover:bg-surface-subtle/60">
-                    <td className="px-3.5 py-2 font-mono text-ink">{t.table_name}</td>
-                    <td className="px-3.5 py-2 text-right font-medium text-ink">{formatNumber(t.row_count)}</td>
+                {data.table_counts.map((tc) => (
+                  <tr key={tc.table_name} className="hover:bg-surface-subtle/60">
+                    <td className="px-3.5 py-2 font-mono text-ink">{tc.table_name}</td>
+                    <td className="px-3.5 py-2 text-right font-medium text-ink">
+                      {formatNum(tc.row_count, language)}
+                    </td>
                   </tr>
                 ))}
               </tbody>

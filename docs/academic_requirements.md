@@ -42,13 +42,13 @@
 ## 4. Concrete Project Outputs and Demonstration
 
 - [x] Working database (PostgreSQL 18.7, 10 tables, 50,000 sales, 104,215 sale items, 0 violations)
-- [x] Working application (FastAPI + React/TypeScript, 11 functional modules, dark & light modes)
+- [x] Working application (FastAPI + React/TypeScript, 11 functional modules, bilingual EN/TR with persistent preference, Apple minimalist UI, dark & light modes)
 - [x] Record insertion demonstration (`manage_create_product`, `register_purchase`, `register_sale`)
 - [x] Record update demonstration (`manage_update_product`, product price/active status updates)
 - [x] Record deletion demonstration (`manage_delete_product` — allows unused delete, blocks historical delete via `ON DELETE RESTRICT`)
 - [x] SQL query results (`database/queries/`, SQL Analytics Lab, `docs/evidence/screenshots/12_sql_analytics_lab.png`)
 - [x] Analytical tables and charts (`docs/evidence/charts/01_*.png` .. `06_*.png`, `docs/evidence/eda_report.md`)
-- [x] Application screenshots (`docs/evidence/screenshots/01_*.png` .. `14_*.png` — desktop, modal, mobile, dark & light)
+- [x] Application screenshots (`docs/evidence/screenshots/` — `26` verified screenshots covering EN & TR, desktop `1440×900`, FEFO modal, mobile `390×844`, dark & light modes)
 - [x] Interpretation of analytical findings (`docs/evidence/eda_report.md`, `report/BMB309_Proje_Raporu.md`)
 - [x] Evidence of the database's central role (PostgreSQL triggers, FEFO PL/pgSQL functions, SQL views, `pharma_analyst_user` SQL Lab)
 
@@ -116,7 +116,7 @@
 | Synthetic data engineering & loading | `src/synthetic/config.py`, `master_data.py`, `demand.py`, `simulator.py`, `validation.py`, `loader.py` | TC-035..TC-038, `loader.py --verify-only` | 50,000 sales loaded, 0 violations, SHA-256 verified | Verified |
 | Curated SQL analytics & `EXPLAIN ANALYZE` | `database/queries/01_*.sql`..`11_*.sql`, `backend/routers/sql_lab.py` | TC-017..TC-026, TC-031, TC-039..TC-040 | `docs/evidence/performance_benchmarks.md`, `12_sql_analytics_lab.png` | Verified |
 | Controlled CRUD & REST API | `backend/main.py`, `backend/routers/*.py`, `backend/schemas.py` | TC-027..TC-032, `tests/test_api_endpoints.py` | All 15+ routes tested 200 OK / 400 / 404 / 422 | Verified |
-| Apple macOS Pro Web Application (11 Modules) | `frontend/src/App.tsx`, `components/`, `pages/*.tsx` | `tsc --noEmit`, `vite build`, 2 real-browser QA passes | `docs/evidence/screenshots/01_*.png`..`14_*.png` | Verified |
-| EDA, ABC/XYZ & Demand Forecasting | `src/analytics/eda.py`, `abc_xyz.py`, `forecasting.py`, `notebooks/01_eda_and_analytics.ipynb` | `test_abc_xyz_and_forecasting_chronological_integrity` | `docs/evidence/eda_report.md`, `docs/evidence/charts/*.png` | Verified |
-| Windows startup & installation guide | `start.ps1`, `start.bat`, `README.md`, `.env.example` | Clean-install test (`test_clean_install_and_declarative_constraints`) | `README.md` | Verified |
+| Apple macOS Pro Web Application (11 Modules, EN/TR) | `frontend/src/App.tsx`, `i18n/`, `components/`, `pages/*.tsx` | `tsc --noEmit`, `vite build`, 4 real-browser QA passes (EN & TR) | `docs/evidence/screenshots/` (`26` PNGs, `0` errors, `0px` overflow) | Verified |
+| EDA, ABC/XYZ & Leak-Free Demand Forecasting | `src/analytics/eda.py`, `abc_xyz.py`, `forecasting.py`, `notebooks/01_eda_and_analytics.ipynb` | `test_abc_xyz_and_forecasting_chronological_integrity` | `docs/evidence/eda_report.md` (`14.12%` WAPE, `71.4%` Val-calibrated 80% coverage), `docs/evidence/charts/*.png` | Verified |
+| Windows startup & installation guide | `start.ps1`, `start.bat`, `README.md`, `.env.example` | End-to-end `start.ps1 -NoBrowser` HTTP `200` launch + clean teardown test | `README.md`, `start.ps1` | Verified |
 | Turkish Academic Report & Presentation | `report/BMB309_Proje_Raporu.md`, `report/BMB309_Proje_Raporu.html`, `presentation/BMB309_Sunum.md`, `presentation/BMB309_Sunum_Slaytlari.html` | Rubric audit & numerical cross-check | `report/`, `presentation/` | Verified |

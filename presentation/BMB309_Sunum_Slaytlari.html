@@ -88,7 +88,7 @@
         <span class="pill">PostgreSQL 18.7</span>
         <span class="pill">10 Tablo · 3NF</span>
         <span class="pill">50.000 Satış</span>
-        <span class="pill">FastAPI + React/TS</span>
+        <span class="pill">EN / TR · FastAPI + React/TS</span>
         <span class="pill">26/26 Pytest PASS</span>
       </div>
       <div class="card" style="margin-top: 32px; max-width: 680px;">
@@ -139,7 +139,7 @@
         </div>
         <div class="card">
           <h3>React 18 + TypeScript + Recharts</h3>
-          <p>Apple macOS Pro esintili koyu/açık tema, çift katmanlı kenar çubuğu, responsive masaüstü/mobil tasarım ve deterministik SQL tabanlı BI içgörüleri.</p>
+          <p>Apple macOS Pro esintili minimalist tasarım, anlık <strong>EN / TR</strong> dil desteği (<code>tr-TR</code>/<code>en-US</code> biçimlendirme), koyu/açık tema, masaüstü/mobil uyum ve deterministik SQL içgörüleri.</p>
         </div>
       </div>
       <div class="notes">Konuşma Notu: ADR-001 ile FastAPI + React/TS mimarisine geçilirken PostgreSQL merkezî rolünü eksiksiz korudu.</div>
@@ -202,15 +202,15 @@
       <h2>EXPLAIN (ANALYZE, BUFFERS) Ölçümleri ve SQL Lab</h2>
       <div class="grid-2" style="align-items:center;">
         <div class="card">
-          <h3>Ölçülen İndeks Performansı (PostgreSQL 18.7)</h3>
+          <h3>Ölçülen İndeks Performansı (PostgreSQL 18.7 — Canlı Kayıtlar)</h3>
           <table>
-            <thead><tr><th>Sorgu</th><th class="num">İndeksli</th><th class="num">Seq-Scan</th><th class="num">Hızlanma</th></tr></thead>
+            <thead><tr><th>Sorgu</th><th class="num">Satır</th><th class="num">İndeksli</th><th class="num">Seq-Scan</th><th class="num">Hızlanma</th></tr></thead>
             <tbody>
-              <tr><td>B2 · FEFO Parti Seçimi</td><td class="num">0.109 ms</td><td class="num">0.578 ms</td><td class="num" style="color:var(--pos);font-weight:700;">5.30x</td></tr>
-              <tr><td>B3 · Ürün Satış Geçmişi</td><td class="num">0.160 ms</td><td class="num">0.477 ms</td><td class="num" style="color:var(--pos);font-weight:700;">2.98x</td></tr>
-              <tr><td>B4 · Yaklaşan SKT Partileri</td><td class="num">1.081 ms</td><td class="num">1.967 ms</td><td class="num">1.82x</td></tr>
-              <tr><td>B1 · 30 Günlük Satış Penceresi</td><td class="num">26.609 ms</td><td class="num">29.094 ms</td><td class="num">1.09x</td></tr>
-              <tr><td>B5 · 24 Ay Tam Kategori (Q01)</td><td class="num">788.66 ms</td><td class="num">925.22 ms</td><td class="num">Tam tarama*</td></tr>
+              <tr><td>B2 · FEFO Parti Seçimi</td><td class="num">2</td><td class="num">0,136 ms</td><td class="num">0,991 ms</td><td class="num" style="color:var(--pos);font-weight:700;">7,29x</td></tr>
+              <tr><td>B3 · Ürün Satış Geçmişi</td><td class="num">50</td><td class="num">4,686 ms</td><td class="num">19,589 ms</td><td class="num" style="color:var(--pos);font-weight:700;">4,18x</td></tr>
+              <tr><td>B4 · Yaklaşan SKT Partileri</td><td class="num">42</td><td class="num">1,151 ms</td><td class="num">1,241 ms</td><td class="num">1,08x</td></tr>
+              <tr><td>B1 · 30 Günlük Satış Penceresi</td><td class="num">30</td><td class="num">19,180 ms</td><td class="num">20,032 ms</td><td class="num">1,04x</td></tr>
+              <tr><td>B5 · 24 Ay Tam Kategori (Q01)</td><td class="num">15</td><td class="num">464,18 ms</td><td class="num">446,34 ms</td><td class="num">Tam tarama*</td></tr>
             </tbody>
           </table>
           <p style="margin-top:8px;font-size:12px;">*Tüm 104.215 satır toplulaştırıldığında optimizatör sıralı tarama + Hash Join planını tercih eder.</p>
@@ -231,11 +231,11 @@
           <img src="../docs/evidence/charts/05_abc_xyz_matrix.png" alt="ABC XYZ Matrix" />
         </div>
         <div class="img-frame">
-          <img src="../docs/evidence/screenshots/10_demand_forecasting.png" alt="Demand Forecasting" />
+          <img src="../docs/evidence/screenshots/10b_demand_forecasting_tr.png" alt="Talep Tahmini (TR)" />
         </div>
       </div>
       <div class="card" style="margin-top:14px;">
-        <p><strong>Bulgular:</strong> <strong>Class A</strong> (293 ürün = %80,07 ciro); <strong>AX</strong> (157 ürün = %53,8 ciro). Kronolojik Eğitim (18A) / Doğrulama (3A) / Test (3A) ayrımında <strong>Seasonal Ridge</strong> <code>%14,12</code> Test WAPE ile 7 günlük mevsimsel saf modele (<code>%17,26</code>) göre <strong>3,14 puan</strong> iyileşme sağladı. <em>(Sentetik modelleme varsayımıdır; gerçek klinik/ticari doğruluk iddiası taşımaz.)</em></p>
+        <p><strong>Bulgular:</strong> <strong>A Sınıfı</strong> (293 ürün = %80,07 ciro); <strong>AX</strong> (157 ürün = %53,8 ciro). Kronolojik Eğitim (18A) / Doğrulama (3A) / Test (3A) ayrımında <strong>Mevsimsel Ridge</strong> <code>%14,12</code> Test WAPE ile 7 günlük mevsimsel saf modele (<code>%17,26</code>) göre <strong>3,14 puan</strong> iyileşme ve yalnızca Doğrulama kalıntılarından kalibre edilen %80 güven bandında <strong>%71,4</strong> örneklem dışı kapsama sağladı. <em>(Sentetik veridir; gerçek klinik/ticari doğruluk iddiası taşımaz.)</em></p>
       </div>
       <div class="notes">Konuşma Notu: Veri sızıntısı olmadan kronolojik bölme ve %80 ampirik belirsizlik bandı kullandık.</div>
     </section>
@@ -243,12 +243,12 @@
     <!-- 9 -->
     <section class="slide">
       <div class="eyebrow">08 · Canlı Demo ve Yedek Ekran Görüntüleri</div>
-      <h2>Apple macOS Pro Arayüzü — Koyu &amp; Açık Tema</h2>
+      <h2>Apple macOS Pro Arayüzü — İki Dilli (EN / TR) · Koyu &amp; Açık Tema</h2>
       <div class="grid-2">
-        <div class="img-frame"><img src="../docs/evidence/screenshots/01_executive_overview_dark.png" alt="Executive Overview Dark" /></div>
-        <div class="img-frame"><img src="../docs/evidence/screenshots/02_executive_overview_light.png" alt="Executive Overview Light" /></div>
+        <div class="img-frame"><img src="../docs/evidence/screenshots/01b_executive_overview_dark_tr.png" alt="Yönetici Özeti Koyu TR" /></div>
+        <div class="img-frame"><img src="../docs/evidence/screenshots/02b_executive_overview_light_tr.png" alt="Yönetici Özeti Açık TR" /></div>
       </div>
-      <p class="lead" style="font-size:14px;margin-top:12px;">Canlı Demo Sırası (<code>start.bat</code> → <code>http://localhost:5173</code>): 1) Executive Overview (90D→24M, Tema) · 2) Inventory FEFO Modal · 3) Expiry Risk (30d→60d) · 4) Transaction Center FEFO Preview · 5) SQL Analytics Lab · 6) System Health</p>
+      <p class="lead" style="font-size:14px;margin-top:12px;">Canlı Demo Sırası (<code>start.bat</code> → <code>http://localhost:5173</code>): 1) Yönetici Özeti (EN|TR, 90G→24A, Tema) · 2) Stok FEFO Modal · 3) SKT Riski (30g→60g) · 4) İşlem Merkezi FEFO Önizleme · 5) SQL Laboratuvarı · 6) Sistem Sağlığı</p>
       <div class="notes">Konuşma Notu: Bu slayt canlı demo öncesinde veya ağ/sunucu yedeği olarak kullanılabilir.</div>
     </section>
 
@@ -260,9 +260,9 @@
         <div class="card">
           <h3>Doğrulanan Kalite</h3>
           <ul>
-            <li><strong>26/26 Pytest PASS</strong> (`11.07s`, izole şemalar)</li>
+            <li><strong>26/26 Pytest PASS</strong> (<code>20,21 sn</code>, izole şemalar)</li>
             <li><strong>5/5 SQL Entegrasyon Testi PASS</strong></li>
-            <li><strong>0</strong> Tarayıcı konsol / HTTP hatası</li>
+            <li><strong>0</strong> Tarayıcı hatası &amp; <strong>0px</strong> taşma (EN + TR)</li>
             <li><strong>0</strong> İhlal ve <strong>0</strong> stok mutabakat sapması</li>
           </ul>
         </div>

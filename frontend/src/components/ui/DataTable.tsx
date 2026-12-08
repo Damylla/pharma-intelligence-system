@@ -1,6 +1,8 @@
 import React, { useMemo, useState } from "react";
 import { ArrowDown, ArrowUp, ArrowUpDown, Download, Search } from "lucide-react";
-import { cn, exportToCsv, formatNumber } from "@/lib/utils";
+import { useApp } from "@/context/AppContext";
+import { formatNum, getLocale } from "@/i18n/formatters";
+import { cn, exportToCsv } from "@/lib/utils";
 import { Button } from "./primitives";
 
 export interface ColumnDef<T> {
@@ -16,13 +18,14 @@ export interface ColumnDef<T> {
 export function DataTable<T extends object>({
   data,
   columns,
-  searchPlaceholder = "Search...",
+  searchPlaceholder,
   searchFilter,
   exportFilename,
   pageSize = 12,
-  emptyMessage = "No matching records found.",
+  emptyMessage,
   onRowClick,
   toolbarRight,
+  compact = false,
 }: {
   data: T[];
   columns: ColumnDef<T>[];
@@ -33,11 +36,17 @@ export function DataTable<T extends object>({
   emptyMessage?: string;
   onRowClick?: (row: T) => void;
   toolbarRight?: React.ReactNode;
+  compact?: boolean;
 }) {
+  const { language, t } = useApp();
   const [query, setQuery] = useState("");
   const [sortKey, setSortKey] = useState<string | null>(null);
   const [sortDir, setSortDir] = useState<"asc" | "desc">("desc");
   const [page, setPage] = useState(1);
+
+  const resolvedSearchPlaceholder = searchPlaceholder ?? t.common.search;
+  const resolvedEmptyMessage = emptyMessage ?? t.common.noResults;
+  const cellPad = compact ? "px-2.5 py-2.5" : "px-4 py-3";
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -68,11 +77,11 @@ export function DataTable<T extends object>({
       const cmp =
         typeof av === "number" && typeof bv === "number"
           ? av - bv
-          : String(av).localeCompare(String(bv));
+          : String(av).localeCompare(String(bv), getLocale(language));
       return sortDir === "asc" ? cmp : -cmp;
     });
     return copy;
-  }, [filtered, sortKey, sortDir, columns]);
+  }, [filtered, sortKey, sortDir, columns, language]);
 
   const totalPages = Math.max(1, Math.ceil(sorted.length / pageSize));
   const safePage = Math.min(page, totalPages);
@@ -102,7 +111,7 @@ export function DataTable<T extends object>({
               setQuery(e.target.value);
               setPage(1);
             }}
-            placeholder={searchPlaceholder}
+            placeholder={resolvedSearchPlaceholder}
             className="h-9 w-full rounded-xl border border-hairline-strong bg-surface pl-9 pr-3 text-[13px] text-ink placeholder:text-ink-tertiary focus:border-brand focus:outline-none"
           />
         </div>
@@ -115,21 +124,22 @@ export function DataTable<T extends object>({
               onClick={() => exportToCsv(exportFilename, sorted)}
             >
               <Download className="h-3.5 w-3.5" />
-              Export CSV
+              {t.common.exportCsv}
             </Button>
           )}
         </div>
       </div>
 
       <div className="overflow-x-auto rounded-2xl border border-hairline bg-surface">
-        <table className="w-full border-collapse text-left text-[13px]">
+        <table className={cn("w-full border-collapse text-left", compact ? "text-[12.5px]" : "text-[13px]")}>
           <thead>
-            <tr className="border-b border-hairline bg-surface-subtle/75 text-[11.5px] font-medium uppercase tracking-[0.04em] text-ink-tertiary">
+            <tr className="border-b border-hairline bg-surface-subtle/75 text-[11px] font-medium uppercase tracking-[0.04em] text-ink-tertiary">
               {columns.map((col) => (
                 <th
                   key={col.key}
                   className={cn(
-                    "px-4 py-3 select-none whitespace-nowrap",
+                    cellPad,
+                    "select-none whitespace-nowrap",
                     col.align === "right" && "text-right",
                     col.align === "center" && "text-center",
                     col.sortable && "cursor-pointer hover:text-ink transition-colors"
@@ -165,7 +175,7 @@ export function DataTable<T extends object>({
                   colSpan={columns.length}
                   className="px-4 py-10 text-center text-[13.5px] text-ink-secondary"
                 >
-                  {emptyMessage}
+                  {resolvedEmptyMessage}
                 </td>
               </tr>
             ) : (
@@ -182,7 +192,8 @@ export function DataTable<T extends object>({
                     <td
                       key={col.key}
                       className={cn(
-                        "px-4 py-3 text-ink",
+                        cellPad,
+                        "text-ink",
                         col.align === "right" && "text-right tabular-nums",
                         col.align === "center" && "text-center",
                         col.className
@@ -201,8 +212,9 @@ export function DataTable<T extends object>({
       {sorted.length > pageSize && (
         <div className="flex flex-wrap items-center justify-between gap-2 text-[12.5px] text-ink-secondary">
           <span className="tabular-nums">
-            Showing {formatNumber((safePage - 1) * pageSize + 1)}–
-            {formatNumber(Math.min(safePage * pageSize, sorted.length))} of {formatNumber(sorted.length)}
+            {t.common.showing} {formatNum((safePage - 1) * pageSize + 1, language)}–
+            {formatNum(Math.min(safePage * pageSize, sorted.length), language)} {t.common.of}{" "}
+            {formatNum(sorted.length, language)}
           </span>
           <div className="flex items-center gap-1.5">
             <Button
@@ -211,7 +223,7 @@ export function DataTable<T extends object>({
               disabled={safePage <= 1}
               onClick={() => setPage((p) => Math.max(1, p - 1))}
             >
-              Previous
+              {t.common.previous}
             </Button>
             <span className="px-2 tabular-nums">
               {safePage} / {totalPages}
@@ -222,7 +234,7 @@ export function DataTable<T extends object>({
               disabled={safePage >= totalPages}
               onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
             >
-              Next
+              {t.common.next}
             </Button>
           </div>
         </div>

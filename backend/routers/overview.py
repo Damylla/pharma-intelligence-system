@@ -288,10 +288,16 @@ def get_executive_overview(
                     "title": f"{top_cat['category_name']} leads store revenue",
                     "detail": (
                         f"Generated ₺{top_cat['revenue']:,.0f} ({top_cat['revenue_share_pct']:.1f}% of period revenue) "
-                        f"at a {top_cat['gross_margin_pct']:.1f}% historical gross margin."
+                        f"at a {top_cat['gross_margin_pct']:.1f}% gross margin."
                     ),
                     "action_label": "Inspect Sales Intelligence",
                     "action_route": "/sales",
+                    "metrics": {
+                        "category_name": top_cat["category_name"],
+                        "revenue": float(top_cat["revenue"]),
+                        "share_pct": float(top_cat["revenue_share_pct"]),
+                        "margin_pct": float(top_cat["gross_margin_pct"]),
+                    },
                 }
             )
             insights.append(
@@ -302,10 +308,15 @@ def get_executive_overview(
                     "title": f"Highest margin in {highest_margin_cat['category_name']}",
                     "detail": (
                         f"Achieved {highest_margin_cat['gross_margin_pct']:.1f}% gross margin "
-                        f"(₺{highest_margin_cat['gross_profit']:,.0f} gross profit from historical batch costs)."
+                        f"(₺{highest_margin_cat['gross_profit']:,.0f} gross profit)."
                     ),
                     "action_label": "Open Profitability Analytics",
                     "action_route": "/profitability",
+                    "metrics": {
+                        "category_name": highest_margin_cat["category_name"],
+                        "margin_pct": float(highest_margin_cat["gross_margin_pct"]),
+                        "gross_profit": float(highest_margin_cat["gross_profit"]),
+                    },
                 }
             )
 
@@ -319,11 +330,19 @@ def get_executive_overview(
                     "title": f"₺{exp_total:,.0f} inventory at expiration risk",
                     "detail": (
                         f"{inventory_health['expired_batches']} expired batches (₺{inventory_health['expired_value']:,.0f}) "
-                        f"are blocked from sale, plus {inventory_health['near_expiry_batches']} batches "
+                        f"blocked, plus {inventory_health['near_expiry_batches']} batches "
                         f"(₺{inventory_health['near_expiry_value']:,.0f}) expiring within {near_expiry_days} days."
                     ),
                     "action_label": "Review Expiry Risk",
                     "action_route": "/risk",
+                    "metrics": {
+                        "total_exposure": float(exp_total),
+                        "expired_batches": int(inventory_health["expired_batches"]),
+                        "expired_value": float(inventory_health["expired_value"]),
+                        "near_expiry_batches": int(inventory_health["near_expiry_batches"]),
+                        "near_expiry_value": float(inventory_health["near_expiry_value"]),
+                        "near_days": int(near_expiry_days),
+                    },
                 }
             )
 
@@ -336,11 +355,17 @@ def get_executive_overview(
                     "tag": "Replenishment",
                     "title": f"{stock_alert_total} active SKUs need restocking",
                     "detail": (
-                        f"{inventory_health['out_of_stock_count']} active products are out of stock and "
-                        f"{inventory_health['low_stock_count']} are below minimum stock as of {ref.isoformat()}."
+                        f"{inventory_health['out_of_stock_count']} out of stock and "
+                        f"{inventory_health['low_stock_count']} below minimum threshold."
                     ),
                     "action_label": "Create Purchase Order",
                     "action_route": "/transactions",
+                    "metrics": {
+                        "total_alerts": int(stock_alert_total),
+                        "out_of_stock": int(inventory_health["out_of_stock_count"]),
+                        "low_stock": int(inventory_health["low_stock_count"]),
+                        "reference_date": ref.isoformat(),
+                    },
                 }
             )
 

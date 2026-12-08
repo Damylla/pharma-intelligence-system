@@ -1,13 +1,21 @@
 import { useEffect, useState } from "react";
 import { Grid2x2, Info, SlidersHorizontal } from "lucide-react";
 import { useApp } from "@/context/AppContext";
+import {
+  formatCurrency,
+  formatNum,
+  formatPercent,
+  translateAbcPolicy,
+  translateCategory,
+} from "@/i18n/formatters";
 import { api } from "@/lib/api";
-import { cn, formatNumber, formatPct, formatTRY } from "@/lib/utils";
+import { cn } from "@/lib/utils";
 import {
   Badge,
   Button,
   Card,
   ErrorState,
+  InfoTooltip,
   KpiCard,
   PageHeader,
   PageSkeleton,
@@ -63,7 +71,7 @@ interface AbcXyzResponse {
 }
 
 export default function AbcXyzAnalysis() {
-  const { startDate, endDate, referenceDate } = useApp();
+  const { language, t, startDate, endDate, referenceDate } = useApp();
   const [metric, setMetric] = useState<"revenue" | "expenditure">("revenue");
   const [aThresh, setAThresh] = useState(80);
   const [bThresh, setBThresh] = useState(95);
@@ -90,7 +98,7 @@ export default function AbcXyzAnalysis() {
       });
       setData(res);
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Failed to compute ABC/XYZ analysis.");
+      setError(e instanceof Error ? e.message : t.common.loadErrorTitle);
     } finally {
       setLoading(false);
     }
@@ -103,18 +111,14 @@ export default function AbcXyzAnalysis() {
   if (loading && !data) {
     return (
       <div>
-        <PageHeader
-          eyebrow="Inventory & Supply"
-          title="ABC & XYZ Inventory Classification"
-          description="Segment products by financial value (ABC) and demand predictability (XYZ) with transparent, configurable thresholds."
-        />
+        <PageHeader title={t.abcXyz.title} description={t.abcXyz.subtitle} />
         <PageSkeleton />
       </div>
     );
   }
 
   if (error || !data) {
-    return <ErrorState message={error ?? "Unable to compute ABC/XYZ."} onRetry={load} />;
+    return <ErrorState message={error ?? t.common.loadErrorTitle} onRetry={load} />;
   }
 
   const filteredProducts = selectedSegment
@@ -127,59 +131,83 @@ export default function AbcXyzAnalysis() {
   const cols: ColumnDef<AbcXyzResponse["products"][number]>[] = [
     {
       key: "product_name",
-      header: "Product",
+      header: t.common.product,
       sortable: true,
       render: (r) => (
         <div>
           <p className="font-medium text-ink">{r.product_name}</p>
-          <p className="text-[11px] font-mono text-ink-tertiary">{r.barcode} · {r.category_name}</p>
+          <p className="text-[11px] font-mono text-ink-tertiary">
+            {r.barcode} · {translateCategory(r.category_name, language)}
+          </p>
         </div>
       ),
     },
     {
       key: "segment",
-      header: "Segment",
+      header: t.abcXyz.cols.segment,
       align: "center",
       sortable: true,
       render: (r) => (
-        <Badge
-          tone={
-            r.abc_class === "A" ? "brand" : r.abc_class === "B" ? "info" : "neutral"
-          }
-        >
+        <Badge tone={r.abc_class === "A" ? "brand" : r.abc_class === "B" ? "info" : "neutral"}>
           {r.segment}
         </Badge>
       ),
     },
-    { key: "metric_value", header: metric === "revenue" ? "Revenue" : "Spend", align: "right", sortable: true, render: (r) => <span className="font-medium">{formatTRY(r.metric_value)}</span> },
-    { key: "cumulative_share_pct", header: "Cumul. %", align: "right", sortable: true, render: (r) => `${r.cumulative_share_pct.toFixed(1)}%` },
-    { key: "avg_monthly_units", header: "Avg Units/Mo", align: "right", sortable: true, render: (r) => r.avg_monthly_units.toFixed(1) },
     {
-      key: "demand_cv",
-      header: "Demand CV",
+      key: "metric_value",
+      header: metric === "revenue" ? t.common.revenue : t.suppliers.kpiSpend,
       align: "right",
       sortable: true,
-      render: (r) => (r.demand_cv === null ? <span className="text-ink-tertiary">N/A (0 sales)</span> : r.demand_cv.toFixed(2)),
+      render: (r) => <span className="font-medium">{formatCurrency(r.metric_value, language)}</span>,
+    },
+    {
+      key: "cumulative_share_pct",
+      header: t.abcXyz.cols.cumPct,
+      align: "right",
+      sortable: true,
+      render: (r) => formatPercent(r.cumulative_share_pct, language, 1),
+    },
+    {
+      key: "avg_monthly_units",
+      header: t.abcXyz.cols.avgMonth,
+      align: "right",
+      sortable: true,
+      render: (r) => formatNum(r.avg_monthly_units, language, 1),
+    },
+    {
+      key: "demand_cv",
+      header: t.abcXyz.cols.cv,
+      align: "right",
+      sortable: true,
+      render: (r) =>
+        r.demand_cv === null ? (
+          <span className="text-ink-tertiary">{t.abcXyz.zeroSalesCv}</span>
+        ) : (
+          formatNum(r.demand_cv, language, 2)
+        ),
     },
     {
       key: "policy_hint",
-      header: "Recommended Action",
-      render: (r) => <span className="text-[12px] text-ink-secondary">{r.policy_hint}</span>,
+      header: t.abcXyz.cols.guidance,
+      render: (r) => (
+        <span className="text-[12px] text-ink-secondary">
+          {translateAbcPolicy(r.segment, r.policy_hint, language)}
+        </span>
+      ),
     },
   ];
 
   return (
     <div className="space-y-6">
       <PageHeader
-        eyebrow="Inventory & Supply"
-        title="ABC & XYZ Classification"
-        description="Focus purchasing effort on high-value items (Class A) and tailor safety stock to demand predictability (X steady, Y seasonal, Z erratic)."
+        title={t.abcXyz.title}
+        description={t.abcXyz.subtitle}
         actions={
           <div className="inline-flex rounded-xl border border-hairline bg-surface-subtle p-0.5 text-[12px]">
             {(
               [
-                { id: "revenue", label: "By Sales Revenue" },
-                { id: "expenditure", label: "By Purchase Spend" },
+                { id: "revenue", label: t.abcXyz.byRevenue },
+                { id: "expenditure", label: t.abcXyz.bySpend },
               ] as const
             ).map((opt) => (
               <button
@@ -198,34 +226,45 @@ export default function AbcXyzAnalysis() {
         }
       />
 
-      {/* Transparent Methodology & Threshold Controls */}
-      <Card className="p-5">
-        <div className="flex flex-wrap items-center justify-between gap-4">
-          <div className="flex items-start gap-2.5 max-w-2xl">
-            <SlidersHorizontal className="mt-0.5 h-4 w-4 text-brand shrink-0" />
-            <p className="text-[12.5px] text-ink-secondary leading-relaxed">
-              {data.meta.methodology} ({data.meta.months_evaluated} calendar months evaluated)
-            </p>
+      {/* Compact Threshold Controls */}
+      <Card className="px-5 py-3.5">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2 text-[12.5px] text-ink-secondary">
+            <SlidersHorizontal className="h-4 w-4 text-brand shrink-0" />
+            <span>
+              {language === "tr"
+                ? `${formatNum(data.meta.months_evaluated, language)} aylık dönem eşikleri`
+                : `Thresholds (${formatNum(data.meta.months_evaluated, language)} months)`}
+            </span>
+            <InfoTooltip label={t.abcXyz.title} content={t.abcXyz.thresholdsTip} />
           </div>
           <div className="flex flex-wrap items-center gap-3 text-[12px]">
             <label className="flex items-center gap-1.5 text-ink-secondary">
-              Class A ≤
+              A ≤
               <select
                 value={aThresh}
                 onChange={(e) => setAThresh(Number(e.target.value))}
                 className="rounded-lg border border-hairline-strong bg-surface-subtle px-2 py-1 text-ink tabular-nums"
               >
-                {[70, 75, 80, 85].map((v) => <option key={v} value={v}>{v}%</option>)}
+                {[70, 75, 80, 85].map((v) => (
+                  <option key={v} value={v}>
+                    {formatPercent(v, language, 0)}
+                  </option>
+                ))}
               </select>
             </label>
             <label className="flex items-center gap-1.5 text-ink-secondary">
-              Class B ≤
+              B ≤
               <select
                 value={bThresh}
                 onChange={(e) => setBThresh(Number(e.target.value))}
                 className="rounded-lg border border-hairline-strong bg-surface-subtle px-2 py-1 text-ink tabular-nums"
               >
-                {[90, 95, 97].map((v) => <option key={v} value={v}>{v}%</option>)}
+                {[90, 95, 97].map((v) => (
+                  <option key={v} value={v}>
+                    {formatPercent(v, language, 0)}
+                  </option>
+                ))}
               </select>
             </label>
             <label className="flex items-center gap-1.5 text-ink-secondary">
@@ -235,7 +274,11 @@ export default function AbcXyzAnalysis() {
                 onChange={(e) => setXCv(Number(e.target.value))}
                 className="rounded-lg border border-hairline-strong bg-surface-subtle px-2 py-1 text-ink tabular-nums"
               >
-                {[0.35, 0.5, 0.65].map((v) => <option key={v} value={v}>{v.toFixed(2)}</option>)}
+                {[0.35, 0.5, 0.65].map((v) => (
+                  <option key={v} value={v}>
+                    {formatNum(v, language, 2)}
+                  </option>
+                ))}
               </select>
             </label>
             <label className="flex items-center gap-1.5 text-ink-secondary">
@@ -245,7 +288,11 @@ export default function AbcXyzAnalysis() {
                 onChange={(e) => setYCv(Number(e.target.value))}
                 className="rounded-lg border border-hairline-strong bg-surface-subtle px-2 py-1 text-ink tabular-nums"
               >
-                {[0.85, 1.0, 1.25].map((v) => <option key={v} value={v}>{v.toFixed(2)}</option>)}
+                {[0.85, 1.0, 1.25].map((v) => (
+                  <option key={v} value={v}>
+                    {formatNum(v, language, 2)}
+                  </option>
+                ))}
               </select>
             </label>
           </div>
@@ -257,24 +304,24 @@ export default function AbcXyzAnalysis() {
         {data.abc_summary.map((a) => (
           <KpiCard
             key={a.abc_class}
-            label={`Class ${a.abc_class} Products`}
-            value={`${formatNumber(a.sku_count)} SKUs`}
-            sublabel={`${formatPct(a.sku_share_pct, 1)} of catalog · ${formatPct(a.value_share_pct, 1)} of ${metric} (${formatTRY(a.total_value, true)})`}
+            label={t.abcXyz.classLabel(a.abc_class)}
+            value={`${formatNum(a.sku_count, language)} ${t.common.skus}`}
+            sublabel={`${formatPercent(a.sku_share_pct, language, 1)} · ${formatPercent(a.value_share_pct, language, 1)} ${t.abcXyz.valueShare} (${formatCurrency(a.total_value, language, true)})`}
             accent={a.abc_class === "A"}
             icon={<Grid2x2 className="h-4 w-4" />}
           />
         ))}
       </section>
 
-      {/* Interactive 3x3 ABC-XYZ Strategic Matrix */}
+      {/* Interactive 3x3 Matrix */}
       <Card className="p-5 sm:p-6">
         <SectionHeader
-          title="Interactive 9-Cell ABC × XYZ Matrix"
-          subtitle="Click any segment cell to filter the product list below and view its tailored replenishment policy."
+          title={t.abcXyz.matrixTitle}
+          subtitle={t.abcXyz.matrixSub}
           action={
             selectedSegment && (
               <Button variant="secondary" size="sm" onClick={() => setSelectedSegment(null)}>
-                Clear Filter ({selectedSegment})
+                {t.abcXyz.clearFilter(selectedSegment)}
               </Button>
             )
           }
@@ -305,20 +352,20 @@ export default function AbcXyzAnalysis() {
                     {cell.segment}
                   </span>
                   <Badge tone={cell.abc === "A" ? "brand" : cell.abc === "B" ? "info" : "neutral"}>
-                    {formatPct(cell.value_share_pct, 1)} value
+                    {formatPercent(cell.value_share_pct, language, 1)} {t.abcXyz.valueShare}
                   </Badge>
                 </div>
                 <p className="mt-2 text-[20px] font-semibold text-ink tabular-nums">
-                  {formatNumber(cell.sku_count)}{" "}
+                  {formatNum(cell.sku_count, language)}{" "}
                   <span className="text-[12px] font-normal text-ink-secondary">
-                    SKUs ({formatPct(cell.sku_share_pct, 1)})
+                    {t.common.skus} ({formatPercent(cell.sku_share_pct, language, 1)})
                   </span>
                 </p>
                 <p className="mt-1 text-[12px] text-ink-tertiary tabular-nums">
-                  {formatTRY(cell.total_value, true)}
+                  {formatCurrency(cell.total_value, language, true)}
                 </p>
                 <p className="mt-2.5 text-[11.5px] leading-relaxed text-ink-secondary line-clamp-2">
-                  {cell.policy_hint}
+                  {translateAbcPolicy(cell.segment, cell.policy_hint, language)}
                 </p>
               </button>
             );
@@ -329,8 +376,8 @@ export default function AbcXyzAnalysis() {
           <div className="mt-4 flex items-start gap-2.5 rounded-xl border border-brand/30 bg-brand-mist/50 px-4 py-3 text-[12.5px] text-ink">
             <Info className="mt-0.5 h-4 w-4 text-brand shrink-0" />
             <p>
-              <strong className="font-semibold">Segment {activeCell.segment} Policy:</strong>{" "}
-              {activeCell.policy_hint}
+              <strong className="font-semibold">{t.abcXyz.policyLabel(activeCell.segment)}:</strong>{" "}
+              {translateAbcPolicy(activeCell.segment, activeCell.policy_hint, language)}
             </p>
           </div>
         )}
@@ -338,13 +385,19 @@ export default function AbcXyzAnalysis() {
 
       <Card className="p-5 sm:p-6">
         <SectionHeader
-          title={selectedSegment ? `Products in Segment ${selectedSegment}` : "All Classified Products"}
-          subtitle={`${formatNumber(filteredProducts.length)} products shown`}
+          title={selectedSegment ? t.abcXyz.tableSeg(selectedSegment) : t.abcXyz.tableAll}
+          subtitle={`${formatNum(filteredProducts.length, language)} ${t.common.skus}`}
         />
         <DataTable
+          compact
           data={filteredProducts}
           columns={cols}
-          searchPlaceholder="Search product name, barcode, or category..."
+          searchFilter={(r, q) =>
+            r.product_name.toLowerCase().includes(q) ||
+            r.barcode.toLowerCase().includes(q) ||
+            translateCategory(r.category_name, language).toLowerCase().includes(q) ||
+            r.segment.toLowerCase().includes(q)
+          }
           exportFilename={`abc-xyz-${metric}-${selectedSegment ?? "all"}.csv`}
           pageSize={15}
         />

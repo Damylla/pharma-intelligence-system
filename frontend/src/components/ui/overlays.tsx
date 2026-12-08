@@ -43,6 +43,7 @@ export function ModalDialog({
   children: React.ReactNode;
   maxWidth?: string;
 }) {
+  const { t } = useApp();
   return (
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
       <Dialog.Portal>
@@ -66,7 +67,7 @@ export function ModalDialog({
             </div>
             <Dialog.Close asChild>
               <button
-                aria-label="Close dialog"
+                aria-label={t.common.close}
                 className="rounded-lg p-1.5 text-ink-tertiary hover:bg-surface-subtle hover:text-ink transition-colors"
               >
                 <X className="h-4 w-4" />
@@ -81,7 +82,7 @@ export function ModalDialog({
 }
 
 export function Toaster() {
-  const { toasts, dismissToast } = useApp();
+  const { toasts, dismissToast, t } = useApp();
   if (!toasts.length) return null;
 
   return (
@@ -109,7 +110,7 @@ export function Toaster() {
           </div>
           <button
             onClick={() => dismissToast(toast.id)}
-            aria-label="Dismiss notification"
+            aria-label={t.common.close}
             className="text-ink-tertiary hover:text-ink"
           >
             <X className="h-3.5 w-3.5" />

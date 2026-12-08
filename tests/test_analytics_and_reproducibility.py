@@ -125,3 +125,6 @@ def test_abc_xyz_and_forecasting_chronological_integrity():
     naive_row = next(m for m in fc["leaderboard"] if m["model_id"] == "naive_last_day")
     best_row = fc["leaderboard"][0]
     assert best_row["test_wape_pct"] < naive_row["test_wape_pct"]
+    assert "test_interval_80_coverage_pct" in fc["meta"]
+    assert 0.0 <= fc["meta"]["test_interval_80_coverage_pct"] <= 100.0
+    assert "Validation residuals" in fc["meta"]["interval_method"]

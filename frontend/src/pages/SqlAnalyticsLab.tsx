@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react";
 import { Download, Play, ShieldCheck, Terminal } from "lucide-react";
+import { useApp } from "@/context/AppContext";
+import { formatNum, getLocale, translateSqlMeta } from "@/i18n/formatters";
 import { api } from "@/lib/api";
 import { cn, exportToCsv } from "@/lib/utils";
 import {
@@ -93,6 +95,7 @@ function SqlCodeViewer({ code }: { code: string }) {
 }
 
 export default function SqlAnalyticsLab() {
+  const { language, t } = useApp();
   const [catalog, setCatalog] = useState<QueryListResponse | null>(null);
   const [selectedId, setSelectedId] = useState<string>("");
   const [includeExplain, setIncludeExplain] = useState(false);
@@ -111,7 +114,7 @@ export default function SqlAnalyticsLab() {
           setSelectedId(res.queries[0].id);
         }
       } catch (e) {
-        setError(e instanceof Error ? e.message : "Failed to load SQL catalog.");
+        setError(e instanceof Error ? e.message : t.common.loadErrorTitle);
       } finally {
         setLoading(false);
       }
@@ -126,7 +129,7 @@ export default function SqlAnalyticsLab() {
       });
       setResult(res);
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Query execution failed.");
+      setError(e instanceof Error ? e.message : t.common.loadErrorTitle);
     } finally {
       setRunning(false);
     }
@@ -146,7 +149,7 @@ export default function SqlAnalyticsLab() {
         }
       } catch (e) {
         if (!cancelled) {
-          setError(e instanceof Error ? e.message : "Query execution failed.");
+          setError(e instanceof Error ? e.message : t.common.loadErrorTitle);
         }
       } finally {
         if (!cancelled) {
@@ -162,46 +165,42 @@ export default function SqlAnalyticsLab() {
   if (loading) {
     return (
       <div>
-        <PageHeader
-          eyebrow="Operations & Data"
-          title="SQL Analytics Lab"
-          description="Curated, read-only PostgreSQL demonstrations covering all BMB 309 database concepts."
-        />
+        <PageHeader title={t.sqlLab.title} description={t.sqlLab.subtitle} />
         <PageSkeleton />
       </div>
     );
   }
 
   if (error || !catalog) {
-    return <ErrorState message={error ?? "Unable to load SQL Lab."} />;
+    return <ErrorState message={error ?? t.common.loadErrorTitle} />;
   }
 
   const activeQuery = catalog.queries.find((q) => q.id === selectedId) ?? catalog.queries[0];
+  const activeMeta = translateSqlMeta(activeQuery.id, activeQuery, language);
 
   return (
     <div className="space-y-6">
       <PageHeader
-        eyebrow="BMB 309 Academic Showcase"
-        title="SQL Analytics Lab"
-        description="Inspect and execute predefined, audited PostgreSQL analytical queries covering joins, CTEs, subqueries, window functions, views, triggers, and EXPLAIN ANALYZE."
+        title={t.sqlLab.title}
+        description={t.sqlLab.subtitle}
         actions={
           <Badge tone="positive" className="px-3 py-1">
             <ShieldCheck className="h-3.5 w-3.5" />
-            Role: {catalog.execution_role} · Arbitrary SQL Disabled
+            {t.sqlLab.securityBadge}
           </Badge>
         }
       />
 
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
-        {/* Query Picker Sidebar */}
         <Card className="p-4 lg:col-span-4 h-fit">
           <SectionHeader
-            title="Curated Query Catalog"
-            subtitle={`${catalog.queries.length} audited read-only queries`}
+            title={t.sqlLab.catalogTitle}
+            subtitle={t.sqlLab.catalogSub(catalog.queries.length)}
           />
           <div className="space-y-1.5">
             {catalog.queries.map((q) => {
               const active = q.id === activeQuery.id;
+              const loc = translateSqlMeta(q.id, q, language);
               return (
                 <button
                   key={q.id}
@@ -215,36 +214,31 @@ export default function SqlAnalyticsLab() {
                   )}
                 >
                   <div className="flex items-center justify-between gap-2">
-                    <span className="font-mono text-[11.5px] font-semibold text-brand">
-                      {q.code}
-                    </span>
-                    <span className="text-[11px] text-ink-tertiary">{q.category}</span>
+                    <span className="font-mono text-[11.5px] font-semibold text-brand">{q.code}</span>
+                    <span className="text-[11px] text-ink-tertiary">{loc.category}</span>
                   </div>
-                  <p className="mt-1 text-[12.8px] font-medium text-ink leading-snug">
-                    {q.title}
-                  </p>
+                  <p className="mt-1 text-[12.8px] font-medium text-ink leading-snug">{loc.title}</p>
                 </button>
               );
             })}
           </div>
         </Card>
 
-        {/* SQL Statement, Explanation & Live Result */}
         <div className="space-y-5 lg:col-span-8">
           <Card className="p-5 sm:p-6">
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
                 <div className="flex items-center gap-2">
                   <Badge tone="brand">{activeQuery.code}</Badge>
-                  <h2 className="text-[16px] font-semibold text-ink">{activeQuery.title}</h2>
+                  <h2 className="text-[16px] font-semibold text-ink">{activeMeta.title}</h2>
                 </div>
                 <p className="mt-2 text-[13px] text-ink-secondary leading-relaxed">
-                  <strong className="font-medium text-ink">Business meaning:</strong>{" "}
-                  {activeQuery.plain_english}
+                  <strong className="font-medium text-ink">{t.sqlLab.businessMeaning}:</strong>{" "}
+                  {activeMeta.plain_english}
                 </p>
                 <p className="mt-1 text-[12.5px] text-ink-tertiary leading-relaxed">
-                  <strong className="font-medium text-ink-secondary">BMB 309 focus:</strong>{" "}
-                  {activeQuery.academic_note}
+                  <strong className="font-medium text-ink-secondary">{t.sqlLab.academicFocus}:</strong>{" "}
+                  {activeMeta.academic_note}
                 </p>
               </div>
             </div>
@@ -269,7 +263,7 @@ export default function SqlAnalyticsLab() {
                   onChange={(e) => setIncludeExplain(e.target.checked)}
                   className="h-4 w-4 rounded accent-brand"
                 />
-                Include PostgreSQL <code className="font-mono text-ink">EXPLAIN (ANALYZE, BUFFERS)</code> plan
+                {t.sqlLab.includeExplain}
               </label>
 
               <div className="flex items-center gap-2">
@@ -280,7 +274,7 @@ export default function SqlAnalyticsLab() {
                     onClick={() => exportToCsv(`${result.code.toLowerCase()}-results.csv`, result.rows)}
                   >
                     <Download className="h-3.5 w-3.5" />
-                    Export CSV
+                    {t.common.exportCsv}
                   </Button>
                 )}
                 <Button
@@ -290,7 +284,7 @@ export default function SqlAnalyticsLab() {
                   onClick={() => executeQuery(activeQuery.id, includeExplain)}
                 >
                   <Play className="h-3.5 w-3.5" />
-                  {running ? "Executing..." : "Run Query"}
+                  {running ? t.sqlLab.running : t.sqlLab.runQuery}
                 </Button>
               </div>
             </div>
@@ -299,16 +293,19 @@ export default function SqlAnalyticsLab() {
           {result && (
             <Card className="p-5 sm:p-6">
               <SectionHeader
-                title={`Execution Output (${result.row_count} rows)`}
-                subtitle={`Executed as PostgreSQL role "${result.executed_as_role}" inside SET TRANSACTION READ ONLY in ${result.execution_time_ms.toFixed(2)} ms`}
+                title={t.sqlLab.outputTitle(result.row_count)}
+                subtitle={t.sqlLab.outputSub(
+                  result.executed_as_role,
+                  formatNum(result.execution_time_ms, language, 2)
+                )}
               />
 
               <div className="overflow-x-auto rounded-xl border border-hairline">
-                <table className="w-full text-left text-[12.5px]">
+                <table className="w-full text-left text-[12px]">
                   <thead>
-                    <tr className="border-b border-hairline bg-surface-subtle text-[11px] uppercase tracking-wider text-ink-tertiary">
+                    <tr className="border-b border-hairline bg-surface-subtle text-[11px] font-medium text-ink-tertiary">
                       {result.columns.map((col) => (
-                        <th key={col} className="px-3.5 py-2.5 whitespace-nowrap font-mono">
+                        <th key={col} lang="en" className="px-2.5 py-2.5 whitespace-nowrap font-mono">
                           {col}
                         </th>
                       ))}
@@ -320,11 +317,11 @@ export default function SqlAnalyticsLab() {
                         {result.columns.map((col) => {
                           const v = row[col];
                           return (
-                            <td key={col} className="px-3.5 py-2 whitespace-nowrap text-ink">
+                            <td key={col} className="px-2.5 py-2 whitespace-nowrap text-ink">
                               {v === null || v === undefined ? (
                                 <span className="text-ink-tertiary italic">NULL</span>
                               ) : typeof v === "number" ? (
-                                v.toLocaleString("en-US", { maximumFractionDigits: 2 })
+                                v.toLocaleString(getLocale(language), { maximumFractionDigits: 2 })
                               ) : (
                                 String(v)
                               )}
@@ -341,7 +338,7 @@ export default function SqlAnalyticsLab() {
                 <div className="mt-5">
                   <div className="mb-2 flex items-center gap-1.5 text-[12.5px] font-semibold text-ink">
                     <Terminal className="h-4 w-4 text-glacier" />
-                    EXPLAIN (ANALYZE, BUFFERS) Plan
+                    {t.sqlLab.explainTitle}
                   </div>
                   <pre className="overflow-x-auto whitespace-pre-wrap break-words rounded-xl border border-hairline bg-rail p-4 font-mono text-[11.5px] leading-relaxed text-ink-secondary">
                     {result.explain_analyze.join("\n")}

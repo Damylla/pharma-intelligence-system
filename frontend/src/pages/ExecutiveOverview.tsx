@@ -22,14 +22,17 @@ import {
   Wallet,
 } from "lucide-react";
 import { useApp } from "@/context/AppContext";
-import { api } from "@/lib/api";
 import {
-  cn,
-  exportToCsv,
-  formatNumber,
-  formatPct,
-  formatTRY,
-} from "@/lib/utils";
+  formatCurrency,
+  formatDateLocalized,
+  formatNum,
+  formatPercent,
+  translateCategory,
+  translateStatus,
+} from "@/i18n/formatters";
+import { Language, translations } from "@/i18n/translations";
+import { api } from "@/lib/api";
+import { cn, exportToCsv } from "@/lib/utils";
 import {
   Badge,
   Button,
@@ -43,6 +46,17 @@ import {
 } from "@/components/ui/primitives";
 import { ChartCard, chartTooltipStyle } from "@/components/ui/overlays";
 import { ColumnDef, DataTable } from "@/components/ui/DataTable";
+
+interface OverviewInsight {
+  id: string;
+  severity: "positive" | "warning" | "danger" | "info";
+  tag: string;
+  title: string;
+  detail: string;
+  action_label: string;
+  action_route: string;
+  metrics?: Record<string, string | number>;
+}
 
 interface OverviewResponse {
   meta: {
@@ -126,21 +140,100 @@ interface OverviewResponse {
     gross_profit: number;
     gross_margin_pct: number;
   }[];
-  insights: {
-    id: string;
-    severity: "positive" | "warning" | "danger" | "info";
-    tag: string;
-    title: string;
-    detail: string;
-    action_label: string;
-    action_route: string;
-  }[];
+  insights: OverviewInsight[];
 }
 
 type TableTab = "categories" | "alerts" | "top_products";
 
+function localizeInsight(
+  ins: OverviewInsight,
+  lang: Language,
+  t: (typeof translations)[Language]
+): { tag: string; title: string; detail: string } {
+  const tagMap = t.overview.insightTags as Record<string, string>;
+  const tag = tagMap[ins.id] ?? ins.tag;
+  const m = ins.metrics;
+  if (!m) {
+    return { tag, title: ins.title, detail: ins.detail };
+  }
+
+  if (ins.id === "revenue-driver") {
+    const cat = translateCategory(String(m.category_name ?? ""), lang);
+    const rev = formatCurrency(Number(m.revenue ?? 0), lang, true);
+    const share = formatPercent(Number(m.share_pct ?? 0), lang, 1);
+    const margin = formatPercent(Number(m.margin_pct ?? 0), lang, 1);
+    return lang === "tr"
+      ? {
+          tag,
+          title: `${cat} ciroda lider`,
+          detail: `${rev} ciro (${share} pay) ve ${margin} brüt marj üretti.`,
+        }
+      : {
+          tag,
+          title: `${cat} leads sales`,
+          detail: `${rev} revenue (${share} share) at ${margin} gross margin.`,
+        };
+  }
+
+  if (ins.id === "margin-leader") {
+    const cat = translateCategory(String(m.category_name ?? ""), lang);
+    const margin = formatPercent(Number(m.margin_pct ?? 0), lang, 1);
+    const profit = formatCurrency(Number(m.gross_profit ?? 0), lang, true);
+    return lang === "tr"
+      ? {
+          tag,
+          title: `${cat} en yüksek kâr marjında`,
+          detail: `${margin} brüt marj ile ${profit} brüt kâr sağladı.`,
+        }
+      : {
+          tag,
+          title: `${cat} delivers top margin`,
+          detail: `${margin} gross margin with ${profit} in gross profit.`,
+        };
+  }
+
+  if (ins.id === "expiry-exposure") {
+    const total = formatCurrency(Number(m.total_exposure ?? 0), lang, true);
+    const expB = formatNum(Number(m.expired_batches ?? 0), lang);
+    const expV = formatCurrency(Number(m.expired_value ?? 0), lang, true);
+    const nearB = formatNum(Number(m.near_expiry_batches ?? 0), lang);
+    const nearV = formatCurrency(Number(m.near_expiry_value ?? 0), lang, true);
+    const days = Number(m.near_days ?? 30);
+    return lang === "tr"
+      ? {
+          tag,
+          title: `${total} stok SKT riski altında`,
+          detail: `${expB} süresi dolmuş (${expV}) ve ≤${days} günde dolacak ${nearB} parti (${nearV}).`,
+        }
+      : {
+          tag,
+          title: `${total} stock at expiry risk`,
+          detail: `${expB} expired (${expV}) and ${nearB} expiring ≤${days}d (${nearV}).`,
+        };
+  }
+
+  if (ins.id === "replenishment-priority") {
+    const total = formatNum(Number(m.total_alerts ?? 0), lang);
+    const oos = formatNum(Number(m.out_of_stock ?? 0), lang);
+    const low = formatNum(Number(m.low_stock ?? 0), lang);
+    return lang === "tr"
+      ? {
+          tag,
+          title: `${total} aktif ürün sipariş bekliyor`,
+          detail: `${oos} ürün tükendi, ${low} ürün minimum stok seviyesinin altında.`,
+        }
+      : {
+          tag,
+          title: `${total} active products need restock`,
+          detail: `${oos} out of stock and ${low} below minimum level.`,
+        };
+  }
+
+  return { tag, title: ins.title, detail: ins.detail };
+}
+
 export default function ExecutiveOverview() {
-  const { startDate, endDate, referenceDate } = useApp();
+  const { language, t, startDate, endDate, referenceDate } = useApp();
   const navigate = useNavigate();
   const [data, setData] = useState<OverviewResponse | null>(null);
   const [loading, setLoading] = useState(true);
@@ -159,7 +252,7 @@ export default function ExecutiveOverview() {
       });
       setData(res);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to load overview metrics.");
+      setError(err instanceof Error ? err.message : t.common.loadErrorTitle);
     } finally {
       setLoading(false);
     }
@@ -172,24 +265,14 @@ export default function ExecutiveOverview() {
   if (loading && !data) {
     return (
       <div>
-        <PageHeader
-          eyebrow="Executive Overview"
-          title="Pharmacy Business Summary"
-          description="Live PostgreSQL financial performance, inventory health, and prioritized operational insights."
-        />
+        <PageHeader title={t.overview.title} description={t.overview.subtitle} />
         <PageSkeleton />
       </div>
     );
   }
 
   if (error || !data) {
-    return (
-      <ErrorState
-        title="Unable to load Executive Overview"
-        message={error ?? "Database response was empty."}
-        onRetry={load}
-      />
-    );
+    return <ErrorState message={error ?? t.common.loadErrorTitle} onRetry={load} />;
   }
 
   const { kpis, inventory_health: inv, meta } = data;
@@ -199,71 +282,78 @@ export default function ExecutiveOverview() {
   const categoryCols: ColumnDef<OverviewResponse["categories"][number]>[] = [
     {
       key: "category_name",
-      header: "Category",
+      header: t.common.category,
       sortable: true,
+      sortValue: (r) => translateCategory(r.category_name, language),
       render: (r) => (
         <div>
-          <p className="font-medium text-ink">{r.category_name}</p>
-          <p className="text-[11.5px] text-ink-tertiary">{r.sku_count} SKUs</p>
+          <p className="font-medium text-ink">{translateCategory(r.category_name, language)}</p>
+          <p className="text-[11.5px] text-ink-tertiary">
+            {formatNum(r.sku_count, language)} {t.common.skus}
+          </p>
         </div>
       ),
     },
     {
       key: "transactions",
-      header: "Sales",
+      header: t.overview.cols.sales,
       align: "right",
       sortable: true,
-      render: (r) => formatNumber(r.transactions),
+      render: (r) => formatNum(r.transactions, language),
     },
     {
       key: "units_sold",
-      header: "Units",
+      header: t.overview.cols.units,
       align: "right",
       sortable: true,
-      render: (r) => formatNumber(r.units_sold),
+      render: (r) => formatNum(r.units_sold, language),
     },
     {
       key: "revenue",
-      header: "Revenue",
+      header: t.common.revenue,
       align: "right",
       sortable: true,
-      render: (r) => <span className="font-medium">{formatTRY(r.revenue)}</span>,
+      render: (r) => <span className="font-medium">{formatCurrency(r.revenue, language)}</span>,
     },
     {
       key: "gross_profit",
-      header: "Gross Profit",
+      header: t.common.grossProfit,
       align: "right",
       sortable: true,
-      render: (r) => formatTRY(r.gross_profit),
+      render: (r) => formatCurrency(r.gross_profit, language),
     },
     {
       key: "gross_margin_pct",
-      header: "Margin",
+      header: t.common.margin,
       align: "right",
       sortable: true,
       render: (r) => (
-        <Badge tone={r.gross_margin_pct >= 35 ? "positive" : r.gross_margin_pct >= 22 ? "brand" : "warning"}>
-          {formatPct(r.gross_margin_pct, 1)}
+        <Badge
+          tone={r.gross_margin_pct >= 35 ? "positive" : r.gross_margin_pct >= 22 ? "brand" : "warning"}
+        >
+          {formatPercent(r.gross_margin_pct, language, 1)}
         </Badge>
       ),
     },
     {
       key: "inventory_value",
-      header: "Stock Value",
+      header: t.overview.cols.stockValue,
       align: "right",
       sortable: true,
-      render: (r) => formatTRY(r.inventory_value),
+      render: (r) => formatCurrency(r.inventory_value, language),
     },
     {
       key: "expired_value",
-      header: "Expired Stock",
+      header: t.overview.cols.expired,
       align: "right",
       sortable: true,
       render: (r) =>
         r.expired_value > 0 ? (
-          <span className="text-semantic-danger font-medium">{formatTRY(r.expired_value)}</span>
+          <span className="text-semantic-danger font-medium">
+            {formatCurrency(r.expired_value, language)}
+          </span>
         ) : (
-          <span className="text-ink-tertiary">₺0.00</span>
+          <span className="text-ink-tertiary">{formatCurrency(0, language)}</span>
         ),
     },
   ];
@@ -271,7 +361,7 @@ export default function ExecutiveOverview() {
   const alertCols: ColumnDef<OverviewResponse["low_stock_alerts"][number]>[] = [
     {
       key: "product_name",
-      header: "Product",
+      header: t.common.product,
       sortable: true,
       render: (r) => (
         <div>
@@ -282,49 +372,54 @@ export default function ExecutiveOverview() {
     },
     {
       key: "category_name",
-      header: "Category",
+      header: t.common.category,
       sortable: true,
-      render: (r) => r.category_name,
+      sortValue: (r) => translateCategory(r.category_name, language),
+      render: (r) => translateCategory(r.category_name, language),
     },
     {
       key: "available_stock",
-      header: "Eligible Stock",
+      header: t.overview.cols.eligibleStock,
       align: "right",
       sortable: true,
       render: (r) => (
         <span className={r.available_stock === 0 ? "text-semantic-danger font-semibold" : "font-medium"}>
-          {formatNumber(r.available_stock)}
+          {formatNum(r.available_stock, language)}
         </span>
       ),
     },
     {
       key: "minimum_stock",
-      header: "Min Threshold",
+      header: t.overview.cols.minStock,
       align: "right",
       sortable: true,
-      render: (r) => formatNumber(r.minimum_stock),
+      render: (r) => formatNum(r.minimum_stock, language),
     },
     {
       key: "deficit",
-      header: "Shortfall",
+      header: t.overview.cols.shortfall,
       align: "right",
       sortable: true,
-      render: (r) => <span className="text-semantic-warning font-medium">-{formatNumber(r.deficit)}</span>,
+      render: (r) => (
+        <span className="text-semantic-warning font-medium">-{formatNum(r.deficit, language)}</span>
+      ),
     },
     {
       key: "period_units_sold",
-      header: "Period Demand",
+      header: t.overview.cols.demand,
       align: "right",
       sortable: true,
-      render: (r) => `${formatNumber(r.period_units_sold)} units`,
+      render: (r) => `${formatNum(r.period_units_sold, language)} ${t.common.units}`,
     },
     {
       key: "status",
-      header: "Status",
+      header: t.common.status,
       align: "center",
       sortable: true,
       render: (r) => (
-        <Badge tone={r.status === "Out of Stock" ? "danger" : "warning"}>{r.status}</Badge>
+        <Badge tone={r.status === "Out of Stock" ? "danger" : "warning"}>
+          {translateStatus(r.status, language)}
+        </Badge>
       ),
     },
   ];
@@ -332,43 +427,48 @@ export default function ExecutiveOverview() {
   const topProdCols: ColumnDef<OverviewResponse["top_products"][number]>[] = [
     {
       key: "product_name",
-      header: "Product",
+      header: t.common.product,
       sortable: true,
       render: (r) => <span className="font-medium text-ink">{r.product_name}</span>,
     },
     {
       key: "category_name",
-      header: "Category",
+      header: t.common.category,
       sortable: true,
-      render: (r) => r.category_name,
+      sortValue: (r) => translateCategory(r.category_name, language),
+      render: (r) => translateCategory(r.category_name, language),
     },
     {
       key: "units_sold",
-      header: "Units Sold",
+      header: t.overview.cols.units,
       align: "right",
       sortable: true,
-      render: (r) => formatNumber(r.units_sold),
+      render: (r) => formatNum(r.units_sold, language),
     },
     {
       key: "revenue",
-      header: "Revenue",
+      header: t.common.revenue,
       align: "right",
       sortable: true,
-      render: (r) => formatTRY(r.revenue),
+      render: (r) => formatCurrency(r.revenue, language),
     },
     {
       key: "gross_profit",
-      header: "Gross Profit",
+      header: t.common.grossProfit,
       align: "right",
       sortable: true,
-      render: (r) => <span className="font-medium text-semantic-positive">{formatTRY(r.gross_profit)}</span>,
+      render: (r) => (
+        <span className="font-medium text-semantic-positive">
+          {formatCurrency(r.gross_profit, language)}
+        </span>
+      ),
     },
     {
       key: "gross_margin_pct",
-      header: "Margin",
+      header: t.common.margin,
       align: "right",
       sortable: true,
-      render: (r) => <Badge tone="brand">{formatPct(r.gross_margin_pct, 1)}</Badge>,
+      render: (r) => <Badge tone="brand">{formatPercent(r.gross_margin_pct, language, 1)}</Badge>,
     },
   ];
 
@@ -376,11 +476,9 @@ export default function ExecutiveOverview() {
 
   return (
     <div className="space-y-6">
-      {/* Header + Action Strip */}
       <PageHeader
-        eyebrow="Executive Overview"
-        title="Pharmacy Performance & Health"
-        description={`Actual PostgreSQL sales, historical batch profitability, and stock risk from ${meta.start_date} to ${meta.end_date} (stock snapshot as of ${meta.reference_date}).`}
+        title={t.overview.title}
+        description={t.overview.subtitle}
         actions={
           <>
             <Button
@@ -389,68 +487,68 @@ export default function ExecutiveOverview() {
               onClick={() => exportToCsv(`executive-categories-${meta.end_date}.csv`, data.categories)}
             >
               <Download className="h-3.5 w-3.5" />
-              Export Summary
+              {t.common.exportSummary}
             </Button>
             <Button variant="primary" size="sm" onClick={() => navigate("/transactions")}>
               <Plus className="h-3.5 w-3.5" />
-              New Transaction
+              {t.overview.newTransaction}
             </Button>
           </>
         }
       />
 
-      {/* Row 1: Refined KPI Row (4 Spacious Cards) */}
-      <section aria-label="Key business performance indicators" className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      {/* Row 1: 4 Concise, Spacious KPI Cards */}
+      <section aria-label={t.overview.title} className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <KpiCard
-          label="Period Revenue"
-          value={formatTRY(kpis.total_revenue, true)}
+          label={t.overview.kpiRevenue}
+          value={formatCurrency(kpis.total_revenue, language, true)}
           deltaPct={kpis.revenue_delta_pct}
-          sublabel={`vs ${meta.previous_start_date} – ${meta.previous_end_date}`}
-          tooltip="Total sales value (SUM of quantity × transaction-time selling price) recorded in PostgreSQL during the selected date window."
+          sublabel={t.common.vsPrior}
+          tooltip={t.overview.kpiRevenueTip}
           icon={<TrendingUp className="h-4 w-4" />}
           accent
         />
         <KpiCard
-          label="Gross Profit"
-          value={formatTRY(kpis.total_gross_profit, true)}
+          label={t.overview.kpiProfit}
+          value={formatCurrency(kpis.total_gross_profit, language, true)}
           deltaPct={kpis.gross_profit_delta_pct}
-          sublabel={`Gross margin ${formatPct(kpis.gross_margin_pct, 2)} · Historical batch COGS`}
-          tooltip="Revenue minus historical Cost of Goods Sold (using each allocated batch's actual acquisition cost, never overwritten by later price changes)."
+          sublabel={`${t.overview.kpiProfitSub}: ${formatPercent(kpis.gross_margin_pct, language, 1)}`}
+          tooltip={t.overview.kpiProfitTip}
           icon={<Wallet className="h-4 w-4" />}
         />
         <KpiCard
-          label="Sales Transactions"
-          value={formatNumber(kpis.transaction_count)}
+          label={t.overview.kpiTx}
+          value={formatNum(kpis.transaction_count, language)}
           deltaPct={kpis.transaction_delta_pct}
-          sublabel={`Avg basket ${formatTRY(kpis.avg_basket_value)} · ${formatNumber(kpis.units_sold)} units`}
-          tooltip="Total completed multi-product customer checkouts in the selected window and average revenue per basket."
+          sublabel={`${t.overview.kpiAvgBasket} ${formatCurrency(kpis.avg_basket_value, language)}`}
+          tooltip={t.overview.kpiTxTip}
           icon={<Receipt className="h-4 w-4" />}
         />
         <KpiCard
-          label="Expiration Exposure"
-          value={formatTRY(expiryExposure, true)}
-          sublabel={`${inv.expired_batches} expired · ${inv.near_expiry_batches} near-expiry (≤30d) · ${totalAlertSkus} stock alerts`}
-          tooltip={`Acquisition value of physical inventory batches already expired or expiring within 30 days of ${meta.reference_date}.`}
+          label={t.overview.kpiRisk}
+          value={formatCurrency(expiryExposure, language, true)}
+          sublabel={t.overview.kpiRiskSub(inv.expired_batches, inv.near_expiry_batches, totalAlertSkus)}
+          tooltip={t.overview.kpiRiskTip}
           icon={<ShieldAlert className="h-4 w-4" />}
         />
       </section>
 
-      {/* Row 2: Hero 8-Col Dual-Series Area Chart + 4-Col Signature Business Intelligence Insights Panel */}
+      {/* Row 2: Hero 8-Col Area Chart + 4-Col Business Insights Panel */}
       <section className="grid grid-cols-1 gap-5 lg:grid-cols-12 items-stretch">
         <ChartCard
           className="lg:col-span-8 flex flex-col"
-          title="Revenue & Gross Profit Trajectory"
-          subtitle={`Aggregated by ${meta.granularity === "month" ? "month" : "day"} from PostgreSQL historical transaction snapshots`}
-          tooltip="Glacier Blue tracks total sales revenue; Periwinkle tracks actual gross profit after subtracting batch acquisition costs."
+          title={t.overview.chartTitle}
+          subtitle={meta.granularity === "month" ? t.overview.chartSubMonth : t.overview.chartSubDay}
+          tooltip={t.overview.chartTip}
           action={
             <div className="flex items-center gap-4 text-[12px] text-ink-secondary">
               <span className="inline-flex items-center gap-1.5">
                 <span className="h-2.5 w-2.5 rounded-full bg-glacier" />
-                Revenue
+                {t.common.revenue}
               </span>
               <span className="inline-flex items-center gap-1.5">
                 <span className="h-2.5 w-2.5 rounded-full bg-brand" />
-                Gross Profit
+                {t.common.grossProfit}
               </span>
             </div>
           }
@@ -468,11 +566,7 @@ export default function ExecutiveOverview() {
                     <stop offset="100%" stopColor="var(--chart-primary)" stopOpacity={0.01} />
                   </linearGradient>
                 </defs>
-                <CartesianGrid
-                  stroke="var(--chart-grid)"
-                  strokeDasharray="3 4"
-                  vertical={false}
-                />
+                <CartesianGrid stroke="var(--chart-grid)" strokeDasharray="3 4" vertical={false} />
                 <XAxis
                   dataKey="period"
                   tick={{ fill: "var(--chart-tick)", fontSize: 11.5 }}
@@ -481,18 +575,18 @@ export default function ExecutiveOverview() {
                   minTickGap={28}
                 />
                 <YAxis
-                  tickFormatter={(v) => formatTRY(Number(v), true)}
+                  tickFormatter={(v) => formatCurrency(Number(v), language, true)}
                   tick={{ fill: "var(--chart-tick)", fontSize: 11.5 }}
                   axisLine={false}
                   tickLine={false}
-                  width={68}
+                  width={72}
                 />
                 <Tooltip
                   contentStyle={chartTooltipStyle}
                   cursor={{ stroke: "var(--border-strong)", strokeDasharray: "4 4" }}
                   formatter={(value: number, name: string) => [
-                    formatTRY(value),
-                    name === "revenue" ? "Revenue" : "Gross Profit",
+                    formatCurrency(value, language),
+                    name === "revenue" ? t.common.revenue : t.common.grossProfit,
                   ]}
                   labelStyle={{ fontWeight: 600, marginBottom: 6, color: "var(--text-primary)" }}
                 />
@@ -518,77 +612,78 @@ export default function ExecutiveOverview() {
 
           <div className="mt-4 grid grid-cols-2 gap-3 border-t border-hairline pt-4 sm:grid-cols-4 text-[12px]">
             <div>
-              <p className="text-ink-tertiary">Historical COGS</p>
-              <p className="mt-0.5 font-semibold text-ink tabular-nums">{formatTRY(kpis.total_cogs, true)}</p>
+              <p className="text-ink-tertiary">{t.common.cogs}</p>
+              <p className="mt-0.5 font-semibold text-ink tabular-nums">
+                {formatCurrency(kpis.total_cogs, language, true)}
+              </p>
             </div>
             <div>
-              <p className="text-ink-tertiary">Gross Margin</p>
-              <p className="mt-0.5 font-semibold text-semantic-positive tabular-nums">{formatPct(kpis.gross_margin_pct, 2)}</p>
+              <p className="text-ink-tertiary">{t.overview.kpiProfitSub}</p>
+              <p className="mt-0.5 font-semibold text-semantic-positive tabular-nums">
+                {formatPercent(kpis.gross_margin_pct, language, 2)}
+              </p>
             </div>
             <div>
-              <p className="text-ink-tertiary">Units Sold</p>
-              <p className="mt-0.5 font-semibold text-ink tabular-nums">{formatNumber(kpis.units_sold)}</p>
+              <p className="text-ink-tertiary">{t.sales.kpiUnits}</p>
+              <p className="mt-0.5 font-semibold text-ink tabular-nums">
+                {formatNum(kpis.units_sold, language)}
+              </p>
             </div>
             <div>
-              <p className="text-ink-tertiary">Avg Basket</p>
-              <p className="mt-0.5 font-semibold text-ink tabular-nums">{formatTRY(kpis.avg_basket_value)}</p>
+              <p className="text-ink-tertiary">{t.overview.kpiAvgBasket}</p>
+              <p className="mt-0.5 font-semibold text-ink tabular-nums">
+                {formatCurrency(kpis.avg_basket_value, language)}
+              </p>
             </div>
           </div>
         </ChartCard>
 
-        {/* Signature Business Intelligence Insights Panel (100% PostgreSQL-backed, zero fake AI) */}
+        {/* Signature Business Insights Panel (Clean, Owner-Friendly, 100% DB-Backed) */}
         <Card className="bi-insights-surface lg:col-span-4 flex flex-col justify-between p-5 sm:p-6">
           <div>
             <div className="flex items-start justify-between gap-2">
               <div>
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-1.5">
                   <h2 className="text-[15.5px] font-semibold tracking-[-0.016em] text-ink">
-                    Business Intelligence Insights
+                    {t.overview.insightsTitle}
                   </h2>
-                  <InfoTooltip
-                    label="How insights are generated"
-                    content="Deterministic findings computed directly from live PostgreSQL financial and inventory risk queries — never fabricated or placeholder commentary."
-                  />
+                  <InfoTooltip label={t.overview.insightsTitle} content={t.overview.insightsTip} />
                 </div>
-                <p className="mt-0.5 text-[12px] text-ink-secondary">
-                  Evidence-based priorities from PostgreSQL
-                </p>
+                <p className="mt-0.5 text-[12px] text-ink-secondary">{t.overview.insightsSub}</p>
               </div>
-              <Badge tone="brand">Live SQL</Badge>
             </div>
 
             <div className="mt-4 space-y-2.5">
-              {data.insights.map((ins) => (
-                <button
-                  key={ins.id}
-                  type="button"
-                  onClick={() => navigate(ins.action_route)}
-                  className="group w-full rounded-xl border border-hairline bg-surface/65 p-3.5 text-left transition-all duration-150 hover:border-brand/35 hover:bg-surface-elevated"
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <Badge
-                      tone={
-                        ins.severity === "danger"
-                          ? "danger"
-                          : ins.severity === "warning"
-                            ? "warning"
-                            : ins.severity === "positive"
-                              ? "positive"
-                              : "info"
-                      }
-                    >
-                      {ins.tag}
-                    </Badge>
-                    <ArrowUpRight className="h-3.5 w-3.5 text-ink-tertiary transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-brand" />
-                  </div>
-                  <p className="mt-2 text-[13px] font-medium text-ink leading-snug">
-                    {ins.title}
-                  </p>
-                  <p className="mt-1 text-[12px] text-ink-secondary leading-relaxed">
-                    {ins.detail}
-                  </p>
-                </button>
-              ))}
+              {data.insights.map((ins) => {
+                const loc = localizeInsight(ins, language, t);
+                return (
+                  <button
+                    key={ins.id}
+                    type="button"
+                    onClick={() => navigate(ins.action_route)}
+                    className="group w-full rounded-xl border border-hairline bg-surface/65 p-3.5 text-left transition-all duration-150 hover:border-brand/35 hover:bg-surface-elevated"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <Badge
+                        tone={
+                          ins.severity === "danger"
+                            ? "danger"
+                            : ins.severity === "warning"
+                              ? "warning"
+                              : ins.severity === "positive"
+                                ? "positive"
+                                : "info"
+                        }
+                      >
+                        {loc.tag}
+                      </Badge>
+                      <ArrowUpRight className="h-3.5 w-3.5 text-ink-tertiary transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-brand" />
+                    </div>
+                    <p className="mt-2 text-[13px] font-medium text-ink leading-snug">{loc.title}</p>
+                    <p className="mt-1 text-[12px] text-ink-secondary leading-relaxed">{loc.detail}</p>
+                  </button>
+                );
+              })}
             </div>
           </div>
 
@@ -597,13 +692,13 @@ export default function ExecutiveOverview() {
             className="mt-4 w-full justify-between px-4"
             onClick={() => navigate("/risk")}
           >
-            <span>Review Expiry & Stock Risk</span>
+            <span>{t.overview.insightsCta}</span>
             <ArrowRight className="h-4 w-4" />
           </Button>
         </Card>
       </section>
 
-      {/* Row 3: Inventory Health Snapshot Bar */}
+      {/* Row 3: Inventory Health Bar */}
       <Card className="p-5">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div className="flex items-center gap-3">
@@ -611,94 +706,96 @@ export default function ExecutiveOverview() {
               <Layers className="h-4 w-4" />
             </span>
             <div>
-              <h2 className="text-[14.5px] font-semibold text-ink">
-                Inventory Health Snapshot
-              </h2>
+              <h2 className="text-[14.5px] font-semibold text-ink">{t.overview.healthTitle}</h2>
               <p className="text-[12px] text-ink-secondary">
-                {formatTRY(inv.total_inventory_value)} total physical stock value across{" "}
-                {formatNumber(inv.total_products)} catalog SKUs as of {meta.reference_date}
+                {t.overview.healthSub(
+                  formatCurrency(inv.total_inventory_value, language),
+                  formatNum(inv.total_products, language),
+                  formatDateLocalized(meta.reference_date, language)
+                )}
               </p>
             </div>
           </div>
 
           <div className="flex flex-wrap items-center gap-5 text-[12.5px]">
             <div>
-              <span className="text-ink-tertiary">Healthy</span>
+              <span className="text-ink-tertiary">{t.overview.healthy}</span>
               <p className="font-semibold text-semantic-positive tabular-nums">
-                {formatNumber(inv.healthy_stock_count)}{" "}
-                <span className="font-normal text-ink-tertiary">({formatPct(healthyPct, 1)})</span>
+                {formatNum(inv.healthy_stock_count, language)}{" "}
+                <span className="font-normal text-ink-tertiary">
+                  ({formatPercent(healthyPct, language, 1)})
+                </span>
               </p>
             </div>
             <div>
-              <span className="text-ink-tertiary">Low Stock</span>
+              <span className="text-ink-tertiary">{t.overview.lowStock}</span>
               <p className="font-semibold text-semantic-warning tabular-nums">
-                {formatNumber(inv.low_stock_count)}
+                {formatNum(inv.low_stock_count, language)}
               </p>
             </div>
             <div>
-              <span className="text-ink-tertiary">Out of Stock</span>
+              <span className="text-ink-tertiary">{t.overview.outOfStock}</span>
               <p className="font-semibold text-semantic-danger tabular-nums">
-                {formatNumber(inv.out_of_stock_count)}
+                {formatNum(inv.out_of_stock_count, language)}
               </p>
             </div>
             <div>
-              <span className="text-ink-tertiary">Inactive</span>
+              <span className="text-ink-tertiary">{t.overview.inactive}</span>
               <p className="font-semibold text-ink-secondary tabular-nums">
-                {formatNumber(inv.inactive_count)}
+                {formatNum(inv.inactive_count, language)}
               </p>
             </div>
           </div>
         </div>
 
-        {/* Clean segmented stock bar */}
         <div className="mt-4 flex h-2 w-full overflow-hidden rounded-full bg-surface-subtle">
           <div
             style={{ width: `${(inv.healthy_stock_count / Math.max(1, inv.total_products)) * 100}%` }}
             className="bg-brand transition-all"
-            title={`Healthy: ${inv.healthy_stock_count}`}
+            title={`${t.overview.healthy}: ${formatNum(inv.healthy_stock_count, language)}`}
           />
           <div
             style={{ width: `${(inv.low_stock_count / Math.max(1, inv.total_products)) * 100}%` }}
             className="bg-semantic-warning transition-all"
-            title={`Low Stock: ${inv.low_stock_count}`}
+            title={`${t.overview.lowStock}: ${formatNum(inv.low_stock_count, language)}`}
           />
           <div
             style={{ width: `${(inv.out_of_stock_count / Math.max(1, inv.total_products)) * 100}%` }}
             className="bg-semantic-danger transition-all"
-            title={`Out of Stock: ${inv.out_of_stock_count}`}
+            title={`${t.overview.outOfStock}: ${formatNum(inv.out_of_stock_count, language)}`}
           />
           <div
             style={{ width: `${(inv.inactive_count / Math.max(1, inv.total_products)) * 100}%` }}
             className="bg-ink-tertiary/40 transition-all"
-            title={`Inactive: ${inv.inactive_count}`}
+            title={`${t.overview.inactive}: ${formatNum(inv.inactive_count, language)}`}
           />
         </div>
       </Card>
 
-      {/* Row 4: Polished Interactive Data Table with Sub-View Switcher */}
+      {/* Row 4: Interactive Data Table */}
       <Card className="p-5 sm:p-6">
         <SectionHeader
           title={
             activeTab === "categories"
-              ? "Category Performance & Stock Health"
+              ? t.overview.tableTitles.categories
               : activeTab === "alerts"
-                ? "Priority Low-Stock & Out-of-Stock Alerts"
-                : "Top Gross-Profit Products"
+                ? t.overview.tableTitles.alerts
+                : t.overview.tableTitles.topProducts
           }
           subtitle={
             activeTab === "categories"
-              ? "Compare revenue, historical gross profit margin, inventory valuation, and expiration exposure by category."
+              ? t.overview.tableSubs.categories
               : activeTab === "alerts"
-                ? `Active products with eligible stock below minimum threshold as of ${meta.reference_date}.`
-                : "Highest gross-profit contributors during the selected reporting period."
+                ? t.overview.tableSubs.alerts
+                : t.overview.tableSubs.topProducts
           }
           action={
             <div className="inline-flex items-center rounded-xl border border-hairline bg-surface-subtle p-0.5 text-[12px]">
               {(
                 [
-                  { id: "categories", label: "Categories (15)" },
-                  { id: "alerts", label: `Low Stock (${data.low_stock_alerts.length})` },
-                  { id: "top_products", label: "Top Profit SKUs" },
+                  { id: "categories", label: `${t.overview.tabs.categories} (${data.categories.length})` },
+                  { id: "alerts", label: `${t.overview.tabs.alerts} (${data.low_stock_alerts.length})` },
+                  { id: "top_products", label: t.overview.tabs.topProducts },
                 ] as { id: TableTab; label: string }[]
               ).map((tab) => (
                 <button
@@ -723,34 +820,43 @@ export default function ExecutiveOverview() {
           <DataTable
             data={data.categories}
             columns={categoryCols}
-            searchPlaceholder="Filter categories..."
+            searchFilter={(r, q) =>
+              r.category_name.toLowerCase().includes(q) ||
+              translateCategory(r.category_name, language).toLowerCase().includes(q)
+            }
             exportFilename={`category-performance-${meta.end_date}.csv`}
             pageSize={15}
           />
         )}
 
-        {activeTab === "alerts" && (
-          data.low_stock_alerts.length > 0 ? (
+        {activeTab === "alerts" &&
+          (data.low_stock_alerts.length > 0 ? (
             <DataTable
               data={data.low_stock_alerts}
               columns={alertCols}
-              searchPlaceholder="Search alert products..."
+              searchFilter={(r, q) =>
+                r.product_name.toLowerCase().includes(q) ||
+                r.barcode.toLowerCase().includes(q) ||
+                translateCategory(r.category_name, language).toLowerCase().includes(q)
+              }
               exportFilename={`low-stock-alerts-${meta.reference_date}.csv`}
               pageSize={10}
             />
           ) : (
             <div className="flex items-center gap-3 rounded-xl border border-hairline bg-surface-subtle p-6 text-[13.5px] text-ink-secondary">
               <AlertTriangle className="h-4 w-4 text-semantic-positive" />
-              All active products are currently at or above their minimum stock thresholds.
+              {t.overview.allHealthyMsg}
             </div>
-          )
-        )}
+          ))}
 
         {activeTab === "top_products" && (
           <DataTable
             data={data.top_products}
             columns={topProdCols}
-            searchPlaceholder="Search top products..."
+            searchFilter={(r, q) =>
+              r.product_name.toLowerCase().includes(q) ||
+              translateCategory(r.category_name, language).toLowerCase().includes(q)
+            }
             exportFilename={`top-profit-products-${meta.end_date}.csv`}
             pageSize={10}
           />

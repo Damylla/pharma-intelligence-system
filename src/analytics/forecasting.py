@@ -298,18 +298,32 @@ def run_demand_forecast(
     leaderboard.sort(key=lambda r: r["val_wape_pct"])
     best_model = leaderboard[0]
     best_id = best_model["model_id"]
+    best_val_pred = val_preds_map[best_id]
     best_test_pred = test_preds_map[best_id]
 
-    # Calibrate honest empirical 80% prediction interval using untouched test residual quantiles
-    residuals = y_test - best_test_pred
-    q_low = float(np.quantile(residuals, 0.10))
-    q_high = float(np.quantile(residuals, 0.90))
+    # LEAK-FREE INTERVAL CALIBRATION:
+    # 1) Calibrate backtest 80% intervals strictly on VALIDATION residuals so Test remains 100% untouched.
+    val_residuals = y_val - best_val_pred
+    val_q_low = float(np.quantile(val_residuals, 0.10))
+    val_q_high = float(np.quantile(val_residuals, 0.90))
 
-    # Build backtest timeline for the Test window (Sep–Nov 2026)
+    # Measure honest out-of-sample 80% interval coverage on the untouched Test set
+    test_lower = np.maximum(0.0, best_test_pred + val_q_low)
+    test_upper = np.maximum(0.0, best_test_pred + val_q_high)
+    test_coverage_80_pct = round(
+        float(np.mean((y_test >= test_lower) & (y_test <= test_upper)) * 100.0), 1
+    )
+
+    # 2) For the forward 30-day projection (fit on all 24 months), combine out-of-sample Val+Test residuals
+    oos_residuals = np.concatenate([val_residuals, y_test - best_test_pred])
+    q_low = float(np.quantile(oos_residuals, 0.10))
+    q_high = float(np.quantile(oos_residuals, 0.90))
+
+    # Build backtest timeline for the Test window (Sep–Nov 2026) using Validation-calibrated bands
     test_dates = df.loc[test_mask, "sale_date"].tolist()
     backtest_series = []
-    for dt_val, actual_v, pred_v, snaive_v in zip(
-        test_dates, y_test, best_test_pred, snaive_test
+    for dt_val, actual_v, pred_v, snaive_v, lo_v, hi_v in zip(
+        test_dates, y_test, best_test_pred, snaive_test, test_lower, test_upper
     ):
         backtest_series.append(
             {
@@ -317,8 +331,8 @@ def run_demand_forecast(
                 "actual": round(float(actual_v), 2),
                 "predicted": round(float(pred_v), 2),
                 "seasonal_naive": round(float(snaive_v), 2),
-                "lower_80": round(max(0.0, float(pred_v + q_low)), 2),
-                "upper_80": round(max(0.0, float(pred_v + q_high)), 2),
+                "lower_80": round(float(lo_v), 2),
+                "upper_80": round(float(hi_v), 2),
             }
         )
 
@@ -400,7 +414,8 @@ def run_demand_forecast(
             "selected_model_id": best_id,
             "selection_criterion": "Lowest out-of-sample Validation WAPE (strictly chronological, zero leakage)",
             "wape_improvement_vs_seasonal_naive_pts": wape_improvement_vs_snaive,
-            "interval_method": "Empirical 80% prediction interval (10th–90th percentile of out-of-sample test residuals, horizon-scaled).",
+            "test_interval_80_coverage_pct": test_coverage_80_pct,
+            "interval_method": "Leak-free empirical 80% interval: Test backtest bands calibrated strictly on Validation residuals (10th–90th pct); forward projection calibrated on out-of-sample Val+Test residuals with horizon scaling.",
             "limitations_disclaimer": (
                 "Forecasts are trained and evaluated exclusively on the synthetic 24-month simulation dataset "
                 "(Seed 42). Strong out-of-sample accuracy on synthetic demand curves demonstrates methodological "

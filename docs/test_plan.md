@@ -8,16 +8,17 @@
 
 ## 1. Automated Execution Summary
 
-- **Pytest Suite (`.\.venv\Scripts\python.exe -m pytest -v --tb=short`):** **`26 passed, 0 failed` (`11.07s`)**
+- **Pytest Suite (`.\.venv\Scripts\python.exe -m pytest -v --tb=short`):** **`26 passed, 0 failed` (`20.21s`)**
   - `tests/test_database.py` (7 tests)
   - `tests/test_concurrency.py` (1 multi-threaded concurrency test)
   - `tests/test_integrity_and_rules.py` (3 comprehensive isolated-schema tests)
   - `tests/test_security_and_roles.py` (6 role, `SECURITY DEFINER`, SQLi & secret hygiene tests)
-  - `tests/test_analytics_and_reproducibility.py` (5 reproducibility, numerical accuracy, ABC/XYZ & forecasting tests)
-  - `tests/test_api_endpoints.py` (4 FastAPI endpoint, validation, SQL Lab read-only & non-disclosure tests)
+  - `tests/test_analytics_and_reproducibility.py` (5 reproducibility, numerical accuracy, ABC/XYZ, chronological forecasting & leak-free Validation interval calibration tests)
+  - `tests/test_api_endpoints.py` (4 FastAPI endpoint, bilingual structured insight payload, validation, SQL Lab read-only & non-disclosure tests)
 - **SQL Integration Scripts (all rolled back cleanly):** **`5/5 passed`** (`database/seed.sql`, `tests/test_fefo.sql`, `tests/test_advanced_transactions.sql`, `tests/test_role_transactions.sql`, `tests/test_security.sql`)
-- **Frontend Production Build (`npm --prefix frontend run build`):** **`0 TypeScript errors`, `2,083 modules built`**
-- **Real Browser QA (Desktop `1440×900` + Mobile `390×844`, Dark + Light modes across all 11 routes):** **`0 console errors`, `0 failed HTTP requests`, `14` screenshots archived in `docs/evidence/screenshots/`**
+- **Frontend Production Build (`npm --prefix frontend run build`):** **`0 TypeScript errors`, `2,085 modules built`**
+- **Real Browser QA (Desktop `1440×900` + Mobile `390×844`, English + Turkish, Dark + Light modes across all 11 routes):** **`0 console errors`, `0 failed HTTP requests`, `0px` table/page horizontal overflow (`1048px <= 1049.6px` on Inventory in both EN & TR), `26` verified screenshots archived in `docs/evidence/screenshots/`**
+- **Windows One-Command Launcher (`start.ps1 -NoBrowser`):** Verified PostgreSQL connectivity (`pharma_app_user`), FastAPI (`127.0.0.1:8000/api/ping`) & Vite (`127.0.0.1:5173`) HTTP `200` readiness, and clean shutdown (`exit code 0`).
 
 ## 2. Verified Test Matrix (`TC-001` – `TC-040`)
 
@@ -83,11 +84,12 @@
 | TC-036 | Verify zero orphan foreign keys across dataset | `src.synthetic.validation` (`0` violations) | All referential checks passed | PASS |
 | TC-037 | Clean full SQL schema installation in isolated environment | `test_clean_install_and_declarative_constraints` | All 8 core scripts installed & verified cleanly | PASS |
 | TC-038 | Inspect datasets for patient / confidential PII | `test_synthetic_csv_checksums_and_privacy` | Zero PII or prescription columns exist | PASS |
-| TC-039 | Evaluate representative queries via `EXPLAIN (ANALYZE, BUFFERS)` | `src.analytics.generate_sql_and_benchmarks` | 6 benchmarks recorded in `docs/evidence/performance_benchmarks.md` | PASS |
-| TC-040 | Compare indexed vs sequential-scan query latency | `docs/evidence/performance_benchmarks.md` | Up to `5.30x` speedup on FEFO batch lookup (`0.109 ms` vs `0.578 ms`) | PASS |
+| TC-039 | Evaluate representative queries via `EXPLAIN (ANALYZE, BUFFERS)` | `src.analytics.generate_sql_and_benchmarks` | 6 non-empty (`rows > 0`) benchmarks recorded in `docs/evidence/performance_benchmarks.md` | PASS |
+| TC-040 | Compare indexed vs sequential-scan query latency | `docs/evidence/performance_benchmarks.md` | `7.29x` speedup on FEFO batch lookup (`0.136 ms` vs `0.991 ms`) and `4.18x` on SKU history (`4.686 ms` vs `19.589 ms`) | PASS |
 
 ## 3. Additional Extended Verification (Beyond Baseline Plan)
 
 - **Negative cross-table movement & immutability tests:** `test_negative_cross_table_movement_and_immutability_triggers` verified duplicate purchase movements, forged sale movement quantities, and historical `UPDATE`/`DELETE` attempts across all 5 transaction tables are rejected.
 - **`SECURITY DEFINER` non-superuser audit:** `test_security_definer_functions_owned_by_non_superuser_with_safe_search_path` verified all 8 functions are owned by `pharma_tx_owner` (`rolsuper = False`) with `search_path = pg_catalog, public, pg_temp`.
-- **Chronological forecasting leakage check:** `test_abc_xyz_and_forecasting_chronological_integrity` verified strict disjoint Train/Validation/Test splits and confirmed `Seasonal Ridge` (`14.12%` Test WAPE) outperforms Naive (`28.93%`) and 7-Day Seasonal Naive (`17.26%`).
+- **Chronological forecasting & leak-free uncertainty check:** `test_abc_xyz_and_forecasting_chronological_integrity` verified strict disjoint Train/Validation/Test splits, confirmed `Seasonal Ridge` (`14.12%` Test WAPE) outperforms Naive (`28.93%`) and 7-Day Seasonal Naive (`17.26%`), and verified that Test 80% prediction intervals are calibrated strictly on Validation residuals (`71.4%` out-of-sample test coverage).
+- **Bilingual EN/TR persistence & minimalist UI QA:** Verified persistent `EN | TR` toggle across reloads (`localStorage`), `tr-TR` vs `en-US` number/currency/percentage/date formatting, localized insights/categories/models/checks, lowercase SQL headers without Turkish dotted-`İ` conversion, instant Dark/Light surface repaint, and `0px` horizontal overflow on Desktop (`1440×900`) and Mobile (`390×844`).

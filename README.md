@@ -20,17 +20,21 @@ Rather than relying on in-memory spreadsheet logic, **PostgreSQL 18.7** serves a
 
 ## 2. Application Showcase (Verified Real-Browser Screenshots)
 
-| Executive Overview (Signature macOS Pro Dark Mode) | Executive Overview (Spacious Apple Light Mode) |
+| Executive Overview (Signature macOS Pro Dark Mode — EN) | Executive Overview (Apple Light Mode — EN) |
 |---|---|
 | ![Executive Overview Dark](docs/evidence/screenshots/01_executive_overview_dark.png) | ![Executive Overview Light](docs/evidence/screenshots/02_executive_overview_light.png) |
 
-| Demand Forecasting (Chronological Backtest & 80% Uncertainty Band) | SQL Analytics Lab (Curated Read-Only `pharma_analyst_user` + `EXPLAIN ANALYZE`) |
+| Executive Overview — Turkish Dark Mode (`TR`) | Executive Overview — Turkish Light Mode (`TR`) |
+|---|---|
+| ![Executive Overview Dark TR](docs/evidence/screenshots/01b_executive_overview_dark_tr.png) | ![Executive Overview Light TR](docs/evidence/screenshots/02b_executive_overview_light_tr.png) |
+
+| Demand Forecasting (Leak-Free Backtest & 80% Interval) | SQL Analytics Lab (Curated Read-Only `pharma_analyst_user` + `EXPLAIN ANALYZE`) |
 |---|---|
 | ![Demand Forecasting](docs/evidence/screenshots/10_demand_forecasting.png) | ![SQL Analytics Lab](docs/evidence/screenshots/12_sql_analytics_lab.png) |
 
-| Inventory Management — FEFO Batch Inspector | System Health & Least-Privilege Integrity Audit |
+| Inventory Management — 0px-Overflow Catalog (`EN`) | System Health & Least-Privilege Audit (`TR`) |
 |---|---|
-| ![FEFO Batch Inspector](docs/evidence/screenshots/05_inventory_fefo_modal.png) | ![System Health](docs/evidence/screenshots/13_system_health.png) |
+| ![Inventory Management](docs/evidence/screenshots/04_inventory_management.png) | ![System Health TR](docs/evidence/screenshots/13b_system_health_tr.png) |
 
 ---
 
@@ -38,7 +42,7 @@ Rather than relying on in-memory spreadsheet logic, **PostgreSQL 18.7** serves a
 
 ```mermaid
 flowchart LR
-    UI["React 18 + TypeScript + Vite<br/>Tailwind CSS · Recharts · Lucide<br/>(11 Modules · Dark & Light Mode)"]
+    UI["React 18 + TypeScript + Vite<br/>Tailwind CSS · Recharts · Lucide<br/>(11 Modules · EN/TR · Dark & Light)"]
     API["FastAPI REST API<br/>Pydantic v2 · SQLAlchemy 2.1<br/>Parameterized Queries"]
     AN["Analytics & Forecasting Engine<br/>ABC/XYZ · Chronological Ridge / HGBR<br/>Pandas · NumPy · Scikit-learn"]
     APP_ROLE[("pharma_app_user<br/>(Non-Superuser · Audited Functions Only)")]
@@ -54,7 +58,7 @@ flowchart LR
     ANA_ROLE --> PG
 ```
 
-> **Architectural Evolution Note (ADR-001 & ADR-006):** Early Phase 01–02 planning documents referenced Streamlit (`app.py` remained empty). Prior to UI implementation, the frontend and service layer were upgraded to **React + TypeScript + Vite + Tailwind CSS + Recharts + FastAPI** to achieve Apple macOS Pro visual refinement, responsive dark/light accessibility, clean REST contracts, and strict database role isolation while keeping PostgreSQL 18.7 as the central source of truth. Full details are recorded in [docs/architecture_decisions.md](docs/architecture_decisions.md).
+> **Architectural & UX Evolution (ADR-001, ADR-006 & ADR-007):** Early Phase 01–02 planning documents referenced Streamlit (`app.py` remained empty). Prior to UI implementation, the frontend and service layer were upgraded to **React + TypeScript + Vite + Tailwind CSS + Recharts + FastAPI** with a centralized bilingual **EN / TR** localization layer (English default for international portfolio review, one-click Turkish switcher with `tr-TR` locale formatting and `localStorage` persistence), Apple macOS Pro minimalist design, responsive dark/light accessibility, clean REST contracts, and strict database role isolation while keeping PostgreSQL 18.7 as the central source of truth. Full details are recorded in [docs/architecture_decisions.md](docs/architecture_decisions.md).
 
 ---
 
@@ -218,9 +222,11 @@ npm --prefix frontend run build
 
 **Verified Results (2026-12-08):**
 - **Dataset Loaded:** `1,000` products, `15` categories, `30` manufacturers, `10` suppliers, `1,535` purchases, `3,643` batches, `50,000` sales, `104,215` sale items, `107,858` stock movements (`₺104,920,606.76` revenue, `₺67,502,127.12` historical COGS, `₺37,418,479.64` gross profit, `0` integrity violations).
-- **Automated Tests:** `26/26` Pytest passing (`11.07s`) + `5/5` SQL integration scripts passing.
-- **Query Performance:** FEFO hot-path batch lookup improved **`5.30x`** with indexes (`0.109 ms` indexed vs `0.578 ms` sequential scan; full measurements in [docs/evidence/performance_benchmarks.md](docs/evidence/performance_benchmarks.md)).
-- **Forecasting (Untouched Sep–Nov 2026 Test Set):** `Seasonal Ridge` achieved `14.12%` Test WAPE (`MAE 27.55` units) vs `17.26%` 7-Day Seasonal Naive and `28.93%` Naive Last-Day.
+- **Automated Tests:** `26/26` Pytest passing (`20.21s`) + `5/5` SQL integration scripts passing + `npm --prefix frontend run build` (`0` errors, `2,085` modules).
+- **Real-Browser Bilingual QA:** Verified across all 11 modules in **English & Turkish**, **Dark & Light**, and **Desktop (`1440×900`) & Mobile (`390×844`)** with `0` console errors, `0` failed HTTP requests, `0px` table/page horizontal overflow, and `26` screenshots archived in [docs/evidence/screenshots/](docs/evidence/screenshots/).
+- **Windows One-Command Launcher:** Verified end-to-end via `start.ps1 -NoBrowser` (PostgreSQL connectivity check, FastAPI + Vite HTTP `200` readiness probe, and clean process teardown).
+- **Query Performance (All Non-Empty `EXPLAIN (ANALYZE, BUFFERS)`):** FEFO hot-path batch lookup (`product_id=282`, `2` rows) improved **`7.29x`** (`0.136 ms` indexed vs `0.991 ms` seq-scan); single-product sales history (`50` rows) improved **`4.18x`** (`4.686 ms` vs `19.589 ms`); full 24-month 6-table scan (`B5`, `104,215` sale items) honestly confirmed PostgreSQL's optimizer chooses sequential + hash aggregation (`464.18 ms`). Full plans in [docs/evidence/performance_benchmarks.md](docs/evidence/performance_benchmarks.md).
+- **Forecasting (Untouched Sep–Nov 2026 Test Set):** `Seasonal Ridge` achieved `14.12%` Test WAPE (`MAE 27.55` units) vs `17.26%` 7-Day Seasonal Naive and `28.93%` Naive Last-Day; leak-free Validation-calibrated 80% empirical prediction intervals achieved **`71.4%`** out-of-sample test coverage.
 
 ---
 

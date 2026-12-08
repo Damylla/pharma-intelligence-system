@@ -1,4 +1,5 @@
 import React, { createContext, useContext, useEffect, useState, useCallback } from "react";
+import { Language, translations } from "@/i18n/translations";
 
 export type DatePreset = "30d" | "90d" | "180d" | "12m" | "24m" | "custom";
 export type ReferenceMode = "simulation" | "live";
@@ -12,6 +13,9 @@ export interface ToastMessage {
 }
 
 interface AppContextValue {
+  language: Language;
+  setLanguage: (lang: Language) => void;
+  t: (typeof translations)[Language];
   theme: ThemeMode;
   toggleTheme: () => void;
   sidebarCollapsed: boolean;
@@ -20,7 +24,7 @@ interface AppContextValue {
   setMobileMenuOpen: (v: boolean) => void;
   referenceMode: ReferenceMode;
   setReferenceMode: (m: ReferenceMode) => void;
-  referenceDate: string; // YYYY-MM-DD
+  referenceDate: string;
   datePreset: DatePreset;
   setDatePreset: (preset: DatePreset) => void;
   startDate: string;
@@ -77,6 +81,16 @@ function computePresetRange(preset: DatePreset, refDate: string): { start: strin
 const AppContext = createContext<AppContextValue | null>(null);
 
 export function AppProvider({ children }: { children: React.ReactNode }) {
+  const [language, setLanguageState] = useState<Language>(() => {
+    if (typeof window === "undefined") return "en";
+    try {
+      const stored = localStorage.getItem("pharma-lang");
+      return stored === "tr" ? "tr" : "en";
+    } catch {
+      return "en";
+    }
+  });
+
   const [theme, setTheme] = useState<ThemeMode>(() => {
     if (typeof window === "undefined") return "dark";
     return document.documentElement.classList.contains("dark") ? "dark" : "light";
@@ -97,6 +111,15 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
 
   useEffect(() => {
+    document.documentElement.lang = language;
+    try {
+      localStorage.setItem("pharma-lang", language);
+    } catch {
+      // ignore
+    }
+  }, [language]);
+
+  useEffect(() => {
     const root = document.documentElement;
     if (theme === "dark") {
       root.classList.add("dark");
@@ -106,9 +129,13 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     try {
       localStorage.setItem("pharma-theme", theme);
     } catch {
-      // ignore storage failure
+      // ignore
     }
   }, [theme]);
+
+  const setLanguage = useCallback((lang: Language) => {
+    setLanguageState(lang);
+  }, []);
 
   const toggleTheme = useCallback(() => {
     setTheme((prev) => (prev === "light" ? "dark" : "light"));
@@ -149,20 +176,20 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     setToasts((prev) => prev.filter((t) => t.id !== id));
   }, []);
 
-  const pushToast = useCallback(
-    (toast: Omit<ToastMessage, "id">) => {
-      const id = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
-      setToasts((prev) => [...prev, { ...toast, id }]);
-      window.setTimeout(() => {
-        setToasts((prev) => prev.filter((t) => t.id !== id));
-      }, 4500);
-    },
-    []
-  );
+  const pushToast = useCallback((toast: Omit<ToastMessage, "id">) => {
+    const id = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+    setToasts((prev) => [...prev, { ...toast, id }]);
+    window.setTimeout(() => {
+      setToasts((prev) => prev.filter((t) => t.id !== id));
+    }, 4500);
+  }, []);
 
   return (
     <AppContext.Provider
       value={{
+        language,
+        setLanguage,
+        t: translations[language],
         theme,
         toggleTheme,
         sidebarCollapsed,

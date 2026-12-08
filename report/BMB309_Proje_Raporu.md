@@ -149,9 +149,10 @@ PostgreSQL 18.7 sistem kataloglarından (`pg_constraint`, `pg_indexes`, `pg_trig
   - `pharma_app_user` (`LOGIN`, `pharma_app` üyesi, süper kullanıcı **değil**): FastAPI operasyonel uçları bu rolle bağlanır; hiçbir tabloda doğrudan `INSERT/UPDATE/DELETE` yetkisi yoktur, tüm yazma işlemleri yalnızca denetimli veritabanı fonksiyonları üzerinden geçer.
   - `pharma_analyst_user` (`LOGIN`, `pharma_analyst` üyesi, süper kullanıcı **değil**): SQL Analytics Lab yalnızca bu salt-okunur rolle ve `SET TRANSACTION READ ONLY` içinde tanımlı sorgu kimliklerini çalıştırır; serbest kullanıcı SQL'i kesinlikle kabul edilmez.
 
-### 3.6 Uygulama Mimarisi ve İleri Analitik Yöntemler
+### 3.6 Uygulama Mimarisi, İki Dilli Yerelleştirme ve İleri Analitik Yöntemler
 - **Zaman Tutarlılığı (`ADR-005`):** Sentetik veri seti `2026-11-30` tarihinde sonlandığından, arayüz ve API **Simülasyon Referans Tarihi (`2026-11-30`)** ile **Canlı Operasyon Tarihi (Bugün, `Europe/Istanbul`)** kavramlarını açıkça ayırmaktadır.
-- **Talep Tahmini Metodolojisi:** Veri sızıntısını (data leakage) önlemek için rastgele bölme yerine katı kronolojik ayrım uygulanmıştır: **Eğitim** (`2024-12-01` – `2026-05-31`, 18 ay), **Doğrulama** (`2026-06-01` – `2026-08-31`, 3 ay — model seçimi) ve **Test** (`2026-09-01` – `2026-11-30`, 3 ay — dokunulmamış örneklem dışı değerlendirme). Gecikme özellikleri yalnızca geçmiş gözlemleri (`t-1, t-7, t-14, t-28`) kullanır; performans MAE, RMSE ve sıfıra yakın günlük değerlerde kararlı kalan **WAPE** ile ölçülür; belirsizlik, test kalıntılarının ampirik %10–%90 yüzdeliklerinden üretilen **%80 tahmin aralığı** ile sunulur.
+- **İki Dilli Arayüz ve Minimalist Tasarım (`ADR-007`):** Uygulama, uluslararası portföy sunumu için **İngilizce (varsayılan)** ve Türk eczane sahipleri ile BMB 309 akademik değerlendirmesi için **Türkçe (`TR`)** olmak üzere eksiksiz iki dilli (`EN / TR`) merkezi bir yerelleştirme mimarisi (`frontend/src/i18n/`) sunar. Dil tercihi `localStorage` üzerinde kalıcı olarak saklanır; para birimi, sayı, yüzde ve tarih formatları (`tr-TR` / `en-US`) yerel kurallara göre uyarlanırken kaynak kod, SQL sorguları, şema tanımlayıcıları ve API sözleşmeleri İngilizce korunur.
+- **Talep Tahmini Metodolojisi (Sızıntısız Aralık Kalibrasyonu):** Veri sızıntısını (data leakage) önlemek için rastgele bölme yerine katı kronolojik ayrım uygulanmıştır: **Eğitim** (`2024-12-01` – `2026-05-31`, 18 ay), **Doğrulama** (`2026-06-01` – `2026-08-31`, 3 ay — model seçimi ve belirsizlik kalibrasyonu) ve **Test** (`2026-09-01` – `2026-11-30`, 3 ay — dokunulmamış örneklem dışı değerlendirme). Gecikme özellikleri yalnızca geçmiş gözlemleri (`t-1, t-7, t-14, t-28`) kullanır; performans MAE, RMSE ve sıfıra yakın günlük değerlerde kararlı kalan **WAPE** ile ölçülür. Test penceresindeki **%80 ampirik tahmin aralığı** test setine hiç dokunulmadan yalnızca **Doğrulama kalıntılarının** %10–%90 yüzdeliklerinden kalibre edilir (`ADR-007`).
 
 ---
 
@@ -229,16 +230,16 @@ Tüm 1.000 ürünü kümülatif ciro payına göre `CASE` ifadesiyle A (`293` ü
 
 **Tablo 4.** PostgreSQL 18.7 `EXPLAIN (ANALYZE, BUFFERS)` İndeksli ve Sıralı Tarama Karşılaştırması (`docs/evidence/performance_benchmarks.md`)
 
-| Kod | Sorgu Senaryosu | İndeksli Ortanca (ms) | Sıralı Tarama (ms) | Hızlanma | İndeks Kullanıldı mı? |
-|---|---|---:|---:|---:|:---:|
-| `B1` | 30 Günlük Seçici Satış Penceresi (`idx_sales_date`) | `26,609` | `29,094` | `1,09x` | Evet |
-| `B2` | Tek Ürün İçin FEFO Uygun Parti Seçimi (`idx_purchase_items_product_expiry`) | **`0,109`** | `0,578` | **`5,30x`** | Evet |
-| `B3` | Tek Ürünün Son 50 Satış Geçmişi (`idx_sale_items_batch`) | **`0,160`** | `0,477` | **`2,98x`** | Evet |
-| `B4` | 30 Gün İçinde SKT Dolacak Pozitif Stoklu Partiler (`idx_available_inventory`) | **`1,081`** | `1,967` | **`1,82x`** | Evet |
-| `B5` | 24 Aylık Tüm Kategori Kârlılık Toplamı (`104.215` satır, `Q01`) | `788,662` | `925,216` | `1,17x` | Hayır (Maliyet optimizatörü tam taramayı seçti) |
-| `B6` | Tek Tedarikçi Satın Alma Analizi (`idx_purchases_supplier`) | `0,093` | `0,107` | `1,15x` | Evet |
+| Kod | Sorgu Senaryosu | Dönen Satır | İndeksli Ortanca (ms) | Sıralı Tarama (ms) | Hızlanma | İndeks Kullanıldı mı? |
+|---|---|---:|---:|---:|---:|:---:|
+| `B1` | 30 Günlük Seçici Satış Penceresi (`idx_sales_date`) | `30` | `19,180` | `20,032` | `1,04x` | Evet |
+| `B2` | Aktif Yüksek Hızlı Ürün İçin FEFO Parti Seçimi (`product_id=282`) | `2` | **`0,136`** | `0,991` | **`7,29x`** | Evet |
+| `B3` | Tek Ürünün Son 50 Satış Geçmişi (`product_id=282`, `idx_sale_items_batch`) | `50` | **`4,686`** | `19,589` | **`4,18x`** | Evet |
+| `B4` | 30 Gün İçinde SKT Dolacak Pozitif Stoklu Partiler (`idx_purchase_items_expiry`) | `42` | **`1,151`** | `1,241` | `1,08x` | Evet |
+| `B5` | 24 Aylık Tüm Kategori Kârlılık Toplamı (`104.215` satır, `Q01`) | `15` | `464,175` | `446,337` | `0,96x` | Hayır (Tam tarama optimal) |
+| `B6` | Tek Tedarikçi Satın Alma Analizi (`supplier_id=12`, `idx_purchases_supplier`) | `1` | `0,974` | `1,017` | `1,04x` | Evet |
 
-**İndeks Ödünleşimi (Trade-off) Yorumu:** Seçici operasyonel sorgularda (özellikle her satışta çalışan FEFO parti tahsisi `B2` — `5,30x` hızlanma) B-tree ve kısmi indeksler belirgin performans artışı sağlamıştır. Buna karşılık tüm 24 aylık veriyi eksiksiz okuyan tam tablo analitik sorgusunda (`B5`) PostgreSQL maliyet tabanlı optimizatörü rastgele indeks erişimi yerine sıralı tarama + Hash Join planını tercih etmiştir. 31 indeksin yazma maliyeti ise kronolojik yüklemede `~536 satış/sn` gibi yüksek bir hızla kabul edilebilir düzeyde kalmıştır.
+**İndeks Ödünleşimi (Trade-off) Yorumu:** Tüm 6 kıyaslama sorgusu canlı, boş olmayan (`satır > 0`) kayıtlar üzerinde ölçülmüştür. Seçici operasyonel sorgularda — özellikle her satışta çalışan FEFO parti tahsisinde (`B2`, **`7,29x`** hızlanma) ve tekil ürün satış geçmişinde (`B3`, **`4,18x`** hızlanma) — B-tree ve kısmi indeksler belirgin gecikme düşüşü sağlamıştır. Buna karşılık tüm 24 aylık veriyi eksiksiz okuyan tam tablo analitik sorgusunda (`B5`) PostgreSQL maliyet tabanlı optimizatörü rastgele indeks erişimi yerine sıralı tarama + Hash Join planını tercih etmiştir. 31 indeksin yazma maliyeti ise kronolojik yüklemede `~536 satış/sn` gibi yüksek bir hızla kabul edilebilir düzeyde kalmıştır.
 
 ### 4.4 Keşifsel Veri Analizi, ABC/XYZ ve Talep Tahmini Bulguları
 
@@ -274,48 +275,48 @@ Tüm 1.000 ürünü kümülatif ciro payına göre `CASE` ifadesiyle A (`293` ü
 | Seasonal Naive (7-Day) | Referans (Baseline) | `17,69` | `17,26` | `33,68` | `42,35` |
 | Naive (Previous Day) | Referans (Baseline) | `31,68` | `28,93` | `56,46` | `74,53` |
 
-Model seçimi veri sızıntısını önlemek adına yalnızca Doğrulama WAPE değerine göre yapılmış (`Seasonal Ridge`, `%12,16`); seçilen model dokunulmamış test setinde 7 günlük mevsimsel saf modele göre **`3,14` puan** daha düşük WAPE (`%14,12`) elde etmiştir. *Bu başarı sentetik veri üretimindeki yapısal mevsimselliğin doğrulanması niteliğindedir; gerçek dünya eczane veya klinik tahmin doğruluğu iddiası taşımaz.*
+Model seçimi veri sızıntısını önlemek adına yalnızca Doğrulama WAPE değerine göre yapılmış (`Seasonal Ridge`, `%12,16`); seçilen model dokunulmamış test setinde 7 günlük mevsimsel saf modele göre **`3,14` puan** daha düşük WAPE (`%14,12`) elde etmiştir. Yalnızca Doğrulama kalıntılarıyla kalibre edilen sızıntısız **%80 ampirik tahmin aralığı**, dokunulmamış Eylül–Kasım 2026 test döneminde gerçek **`%71,4` örneklem dışı kapsama oranı** yakalamıştır (yaz doğrulama dönemine kıyasla sonbahar mevsimsel talep oynaklığındaki doğal artışı dürüstçe yansıtmaktadır). *Bu başarı sentetik veri üretimindeki yapısal mevsimselliğin doğrulanması niteliğindedir; gerçek dünya eczane veya klinik tahmin doğruluğu iddiası taşımaz.*
 
 ### 4.5 Çalışan Uygulama Arayüzü ve Gerçek Tarayıcı Ekran Görüntüleri
-Uygulama 11 modülün tamamıyla gerçek tarayıcıda (`1440×900` masaüstü ve `390×844` mobil, koyu ve açık temalarda) sıfır konsol ve HTTP hatasıyla doğrulanmıştır.
+Uygulama 11 modülün tamamıyla hem **İngilizce (`EN`)** hem **Türkçe (`TR`)** dillerinde, koyu ve açık temalarda, masaüstü (`1440×900`) ve mobil (`390×844`) ekranlarda sıfır konsol hatası, sıfır başarısız HTTP isteği ve `0px` yatay taşma ile gerçek tarayıcıda doğrulanmıştır (`26` arşivlenmiş ekran görüntüsü).
 
-![Şekil 5: Yönetici Özeti — Koyu Tema (Varsayılan macOS Pro Görünüm)](../docs/evidence/screenshots/01_executive_overview_dark.png)
+![Şekil 5: Yönetici Özeti — Türkçe Koyu Tema (Varsayılan macOS Pro Görünüm)](../docs/evidence/screenshots/01b_executive_overview_dark_tr.png)
 
-*Şekil 5. Executive Overview (Koyu Tema, 90 Günlük Dönem — Canlı PostgreSQL KPI'ları, Çift Serili Grafik ve Deterministik BI İçgörüleri).*
+*Şekil 5. Yönetici Özeti (`TR`, Koyu Tema, 90 Günlük Dönem — Canlı PostgreSQL KPI'ları, Çift Serili Grafik ve Deterministik İş Zekâsı İçgörüleri).*
 
-![Şekil 6: Yönetici Özeti — Açık Tema](../docs/evidence/screenshots/02_executive_overview_light.png)
+![Şekil 6: Yönetici Özeti — Türkçe Açık Tema](../docs/evidence/screenshots/02b_executive_overview_light_tr.png)
 
-*Şekil 6. Executive Overview (Açık Tema — Yüksek Kontrastlı Ferah Apple Esintili Görünüm).*
+*Şekil 6. Yönetici Özeti (`TR`, Açık Tema — Ferah Apple Esintili Görünüm ve `EN | TR` Dil Geçiş Anahtarı).*
 
-![Şekil 7: Envanter Yönetimi — FEFO Parti Denetçisi Penceresi](../docs/evidence/screenshots/05_inventory_fefo_modal.png)
+![Şekil 7: Stok Yönetimi — FEFO Parti Denetçisi Penceresi (Türkçe)](../docs/evidence/screenshots/05b_inventory_fefo_modal_tr.png)
 
-*Şekil 7. Inventory Management — Ürün Bazlı FEFO Parti Sıralaması, Lot Numaraları, Süresi Dolmuş ve Geçerli Parti Ayrımı.*
+*Şekil 7. Stok Yönetimi — Ürün Bazlı FEFO Parti Sıralaması, Lot Numaraları, Süresi Dolmuş ve Geçerli Parti Ayrımı (`TR`).*
 
 ![Şekil 8: Son Kullanma Tarihi ve Stok Riski İzleme](../docs/evidence/screenshots/07_expiry_stock_risk.png)
 
 *Şekil 8. Expiry & Stock Risk — Süresi Dolmuş, Yaklaşan SKT (30/60/90g), Kritik Düşük Stok, Tükenen ve Pasif Ürün Finansal Riski.*
 
-![Şekil 9: Talep Tahmini — Test Geriye Dönük Doğrulama ve %80 Belirsizlik Bandı](../docs/evidence/screenshots/10_demand_forecasting.png)
+![Şekil 9: Talep Tahmini — Sızıntısız Test Doğrulaması ve %80 Güven Bandı (Türkçe)](../docs/evidence/screenshots/10b_demand_forecasting_tr.png)
 
-*Şekil 9. Demand Forecasting — Kronolojik Geriye Dönük Test, 30 Günlük Öngörü ve %80 Ampirik Belirsizlik Bandı.*
+*Şekil 9. Talep Tahmini (`TR`) — Kronolojik Geriye Dönük Test, 30 Günlük Öngörü ve Doğrulama Kalibreli %80 Güven Bandı (`%71,4` Test Kapsama).*
 
-![Şekil 10: İşlem Merkezi — Çok Ürünlü FEFO Satış Önizlemesi](../docs/evidence/screenshots/11_transaction_center_fefo.png)
+![Şekil 10: İşlem Merkezi — Çok Ürünlü FEFO Satış Önizlemesi (Türkçe)](../docs/evidence/screenshots/11b_transaction_center_tr.png)
 
-*Şekil 10. Transaction Center — `register_sale()` Öncesi Lot ve Tarihsel Maliyet Gösterimli Canlı FEFO Tahsis Önizlemesi.*
+*Şekil 10. İşlem Merkezi (`TR`) — Satış Öncesi Lot ve Tarihsel Maliyet Gösterimli Canlı FEFO Tahsis Önizlemesi.*
 
 ![Şekil 11: SQL Analitik Laboratuvarı — Salt-Okunur Çalıştırma ve EXPLAIN ANALYZE](../docs/evidence/screenshots/12_sql_analytics_lab.png)
 
 *Şekil 11. SQL Analytics Lab — `pharma_analyst_user` Rolüyle Çalıştırılan Küratörlü BMB 309 Sorgusu ve `EXPLAIN (ANALYZE, BUFFERS)` Planı.*
 
-![Şekil 12: Sistem Sağlığı, En Az Yetkili Roller ve 11/11 Bütünlük Denetimi](../docs/evidence/screenshots/13_system_health.png)
+![Şekil 12: Sistem Sağlığı, En Az Yetkili Roller ve 11/11 Bütünlük Denetimi (Türkçe)](../docs/evidence/screenshots/13b_system_health_tr.png)
 
-*Şekil 12. System Health — Canlı PostgreSQL 18.7 Durumu, 84 Kısıt / 31 İndeks / 9 Tetikleyici ve 0 İhlal Doğrulaması.*
+*Şekil 12. Sistem Sağlığı (`TR`) — Canlı PostgreSQL 18.7 Durumu, 84 Kısıt / 31 İndeks / 9 Tetikleyici, En Az Yetkili Roller ve 0 İhlal Doğrulaması.*
 
 ### 4.6 Otomatik Test Paketi Sonuçları
 Tüm değiştirici testler geçici izole PostgreSQL şemalarında çalıştırılarak ana 50.000 satışlık veri seti korunmuştur (`docs/test_plan.md`):
-- **Pytest Süiti (`.\.venv\Scripts\python.exe -m pytest -v --tb=short`):** **`26/26 PASSED`** (`11,07 sn`) — kısıtlar, FEFO eşit-tarih bağı çözümü, tarihsel değişmezlik, negatif çapraz-tablo hareket manipülasyonu, çok iş parçacıklı eşzamanlı satış kilitlemesi (`10` birim stokta iki eşzamanlı `7` birim satıştan 1'i onaylandı, 1'i reddedildi, nihai stok `3`), rol/yetki izolasyonu, SQL enjeksiyon güvenliği, Seed 42 tekrarlanabilirliği, sayısal doğruluk, API uçları ve sır sızıntısı denetimi.
+- **Pytest Süiti (`.\.venv\Scripts\python.exe -m pytest -v --tb=short`):** **`26/26 PASSED`** (`20,21 sn`) — kısıtlar, FEFO eşit-tarih bağı çözümü, tarihsel değişmezlik, negatif çapraz-tablo hareket manipülasyonu, çok iş parçacıklı eşzamanlı satış kilitlemesi (`10` birim stokta iki eşzamanlı `7` birim satıştan 1'i onaylandı, 1'i reddedildi, nihai stok `3`), rol/yetki izolasyonu, SQL enjeksiyon güvenliği, Seed 42 tekrarlanabilirliği, sayısal doğruluk, sızıntısız tahmin aralığı kalibrasyonu, iki dilli yapısal içgörü yükleri, API uçları ve sır sızıntısı denetimi.
 - **SQL Entegrasyon Testleri:** `5/5 PASS` (`seed.sql`, `test_fefo.sql`, `test_advanced_transactions.sql`, `test_role_transactions.sql`, `test_security.sql`).
-- **Ön Yüz Derleme & Gerçek Tarayıcı QA:** `tsc --noEmit` ve `vite build` (`0` hata); masaüstü ve mobil (`390×844`, `0` yatay taşma) testlerinde `0` konsol ve HTTP hatası.
+- **Ön Yüz Derleme, Gerçek Tarayıcı QA ve Windows Başlatıcı:** `tsc --noEmit` ve `vite build` (`0` hata, `2.085` modül); **İngilizce + Türkçe**, masaüstü (`1440×900`, Stok tablosu `1048px <= 1049.6px`) ve mobil (`390×844`, `0px` taşma) testlerinde `0` konsol ve HTTP hatası; `start.ps1 -NoBrowser` uçtan uca hazır olma (`HTTP 200`) ve temiz kapanış testi başarılı.
 
 ---
 
@@ -327,7 +328,7 @@ Belirlenen tüm BMB 309 akademik hedefleri ve fonksiyonel gereksinimler doğrula
 ### 5.2 Teknik Zorluklar ve Çözümler
 1. **Windows Yerel Ayar (Locale) Sorunu:** PostgreSQL küme başlatması ASCII dışı Türkçe yerel ayar nedeniyle hata vermiş; `C` yerel ayarı ve `UTF-8` kodlamasıyla çözülmüştür.
 2. **En Az Yetkili Katalog Görünürlüğü:** `pharma_app_user` rolüne geçildiğinde `information_schema.table_constraints` ve `triggers` görünümlerinin tablo sahibi olmayan rollerde 0 döndürdüğü gerçek tarayıcı denetiminde tespit edilmiş; `pg_constraint` ve `pg_trigger` sistem kataloglarına geçilerek gerçek `84` kısıt ve `9` tetikleyici görünür hâle getirilmiştir.
-3. **Python 3.14.3 Uyumluluğu ve `IDENTITY` Eşleme:** Tüm bağımlılıklar `cp314-win_amd64` ön-derlenmiş tekerlekleriyle doğrulanmış; sentetik yükleyicide kimlikler sabit sayı yerine PostgreSQL'in ürettiği `RETURNING` anahtarlarına eşlenmiştir.
+3. **Python 3.14.3 Uyumluluğu, `IDENTITY` Eşleme ve Bağımsız Denetim Bulguları:** Tüm bağımlılıklar `cp314-win_amd64` ön-derlenmiş tekerlekleriyle doğrulanmıştır. Bağımsız son kabul denetiminde; (i) geri alınan Faz 04 testlerinin `IDENTITY` sayaçlarını kaydırması nedeniyle sabit `product_id=12` kullanan performans kıyaslamasının 0 satır döndürdüğü tespit edilerek dinamik yüksek hızlı ürün seçimine geçilmiş (`7,29x` FEFO hızlanması), (ii) tahmin aralığı kalibrasyonunda test kalıntılarının kullanımı kaldırılarak salt Doğrulama kalıntılarına geçilmiş (`%71,4` gerçek test kapsaması), (iii) Türkçe modda (`lang="tr"`) CSS `uppercase` kuralının SQL sütun adlarını `TRANSACTİONS` biçimine çevirmesi giderilerek temiz küçük harf SQL tanımlayıcıları korunmuştur.
 
 ### 5.3 Proje Kısıtları
 - Veri seti tamamen sentetiktir; gerçek eczane müşteri davranışı, ilaç etkileşimi veya ticari kârlılık kanıtı olarak yorumlanamaz.
@@ -371,4 +372,4 @@ Pharma Intelligence System, normalleştirilmiş ilişkisel veritabanı tasarım�
 - **Ek A — SQL Sorgu Kataloğu:** `database/queries/01_category_profitability.sql` – `11_historical_price_preservation.sql`
 - **Ek B — Performans Ölçümleri:** `docs/evidence/performance_benchmarks.md`
 - **Ek C — Gereksinim İzlenebilirlik Matrisi ve Test Raporu:** `docs/academic_requirements.md`, `docs/test_plan.md`
-- **Ek D — Yapay Zekâ Kullanım Beyanı:** Geliştirme sürecinde planlama, kod iskeleti, test senaryoları ve teknik yazım desteğinde ChatGPT (Faz 01–04) ve Google Antigravity Kodlama Asistanı (Faz 05–12) kullanılmıştır. Tüm SQL şemaları, 50.000 satışlık veri yüklemesi, `EXPLAIN ANALYZE` ölçümleri, 26 Pytest testi ve 14 tarayıcı ekran görüntüsü yerel ortamda fiilen çalıştırılarak doğrulanmış; hiçbir gerçek hasta/eczane verisi veya parola yapay zekâ araçlarıyla paylaşılmamıştır. Ayrıntılı faz kayıtları `docs/ai_usage.md` belgesinde sunulmuştur.
+- **Ek D — Yapay Zekâ Kullanım Beyanı:** Geliştirme sürecinde planlama, kod iskeleti, test senaryoları ve teknik yazım desteğinde ChatGPT (Faz 01–04) ve Google Antigravity Kodlama Asistanı (Faz 05–12) kullanılmıştır. Tüm SQL şemaları, 50.000 satışlık veri yüklemesi, `EXPLAIN ANALYZE` ölçümleri, 26 Pytest testi ve 26 iki dilli tarayıcı ekran görüntüsü yerel ortamda fiilen çalıştırılarak doğrulanmış; hiçbir gerçek hasta/eczane verisi veya parola yapay zekâ araçlarıyla paylaşılmamıştır. Ayrıntılı faz kayıtları `docs/ai_usage.md` belgesinde sunulmuştur.

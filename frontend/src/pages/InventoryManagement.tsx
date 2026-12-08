@@ -1,8 +1,14 @@
 import React, { useEffect, useState } from "react";
 import { Boxes, CheckCircle2, Edit3, Eye, PackagePlus, Plus, Trash2 } from "lucide-react";
 import { useApp } from "@/context/AppContext";
+import {
+  formatCurrency,
+  formatDateLocalized,
+  formatNum,
+  translateCategory,
+  translateStatus,
+} from "@/i18n/formatters";
 import { api } from "@/lib/api";
-import { formatNumber, formatTRY } from "@/lib/utils";
 import {
   Badge,
   Button,
@@ -74,7 +80,7 @@ interface BatchRow {
 }
 
 export default function InventoryManagement() {
-  const { referenceDate, pushToast } = useApp();
+  const { language, t, referenceDate, pushToast } = useApp();
   const [data, setData] = useState<InventoryResponse | null>(null);
   const [lookups, setLookups] = useState<LookupsResponse | null>(null);
   const [categoryFilter, setCategoryFilter] = useState<string>("");
@@ -82,12 +88,10 @@ export default function InventoryManagement() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  // Batch FEFO Inspector state
   const [selectedProduct, setSelectedProduct] = useState<ProductRow | null>(null);
   const [batches, setBatches] = useState<BatchRow[]>([]);
   const [loadingBatches, setLoadingBatches] = useState(false);
 
-  // Create / Edit Product Modal state
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState<ProductRow | null>(null);
   const [submitting, setSubmitting] = useState(false);
@@ -101,7 +105,6 @@ export default function InventoryManagement() {
     is_active: true,
   });
 
-  // Add Category/Manufacturer/Supplier quick dialog
   const [masterOpen, setMasterOpen] = useState(false);
   const [masterKind, setMasterKind] = useState<"categories" | "manufacturers" | "suppliers">("categories");
   const [masterName, setMasterName] = useState("");
@@ -121,7 +124,7 @@ export default function InventoryManagement() {
       setData(invRes);
       setLookups(lkpRes);
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Failed to load inventory.");
+      setError(e instanceof Error ? e.message : t.common.loadErrorTitle);
     } finally {
       setLoading(false);
     }
@@ -143,8 +146,8 @@ export default function InventoryManagement() {
     } catch (e) {
       pushToast({
         variant: "error",
-        title: "Failed to load batches",
-        description: e instanceof Error ? e.message : "Unknown error",
+        title: t.common.loadErrorTitle,
+        description: e instanceof Error ? e.message : "",
       });
     } finally {
       setLoadingBatches(false);
@@ -194,8 +197,8 @@ export default function InventoryManagement() {
         });
         pushToast({
           variant: "success",
-          title: "Product updated",
-          description: `${formState.product_name} saved via PostgreSQL manage_update_product().`,
+          title: t.inventory.toasts.updated,
+          description: formState.product_name.trim(),
         });
       } else {
         await api.post("/inventory/products", {
@@ -209,8 +212,8 @@ export default function InventoryManagement() {
         });
         pushToast({
           variant: "success",
-          title: "Product registered",
-          description: `${formState.product_name} added via PostgreSQL manage_create_product().`,
+          title: t.inventory.toasts.created,
+          description: formState.product_name.trim(),
         });
       }
       setFormOpen(false);
@@ -218,8 +221,8 @@ export default function InventoryManagement() {
     } catch (err) {
       pushToast({
         variant: "error",
-        title: "Save rejected by database",
-        description: err instanceof Error ? err.message : "Validation error",
+        title: t.inventory.toasts.saveFailed,
+        description: err instanceof Error ? err.message : "",
       });
     } finally {
       setSubmitting(false);
@@ -231,15 +234,15 @@ export default function InventoryManagement() {
       await api.delete(`/inventory/products/${p.product_id}`);
       pushToast({
         variant: "success",
-        title: "Product removed",
-        description: `${p.product_name} had no historical batches and was safely deleted.`,
+        title: t.inventory.toasts.deleted,
+        description: p.product_name,
       });
       await load();
     } catch (err) {
       pushToast({
         variant: "error",
-        title: "Deletion blocked (Referential Integrity)",
-        description: err instanceof Error ? err.message : "Product cannot be deleted.",
+        title: t.inventory.toasts.deleteBlocked,
+        description: err instanceof Error ? err.message : "",
       });
     }
   };
@@ -252,8 +255,8 @@ export default function InventoryManagement() {
       await api.post(`/inventory/${masterKind}`, { name: masterName.trim() });
       pushToast({
         variant: "success",
-        title: "Master record added",
-        description: `"${masterName.trim()}" created in ${masterKind}.`,
+        title: t.inventory.toasts.lookupAdded,
+        description: masterName.trim(),
       });
       setMasterName("");
       setMasterOpen(false);
@@ -261,8 +264,8 @@ export default function InventoryManagement() {
     } catch (err) {
       pushToast({
         variant: "error",
-        title: "Could not add record",
-        description: err instanceof Error ? err.message : "Validation failed",
+        title: t.inventory.toasts.saveFailed,
+        description: err instanceof Error ? err.message : "",
       });
     } finally {
       setSubmitting(false);
@@ -272,77 +275,91 @@ export default function InventoryManagement() {
   if (loading && !data) {
     return (
       <div>
-        <PageHeader
-          eyebrow="Inventory & Supply"
-          title="Inventory Management"
-          description="Monitor physical vs sale-eligible stock, inspect FEFO batch order, and manage catalog products safely."
-        />
+        <PageHeader title={t.inventory.title} description={t.inventory.subtitle} />
         <PageSkeleton />
       </div>
     );
   }
 
   if (error || !data) {
-    return <ErrorState message={error ?? "Unable to load inventory."} onRetry={load} />;
+    return <ErrorState message={error ?? t.common.loadErrorTitle} onRetry={load} />;
   }
 
   const columns: ColumnDef<ProductRow>[] = [
     {
       key: "product_name",
-      header: "Product",
+      header: t.common.product,
       sortable: true,
       render: (r) => (
-        <div>
-          <p className="font-medium text-ink">{r.product_name}</p>
-          <p className="text-[11px] text-ink-tertiary font-mono">
+        <div className="max-w-[185px]">
+          <p className="truncate font-medium text-ink">{r.product_name}</p>
+          <p className="truncate text-[11px] text-ink-tertiary font-mono">
             {r.barcode} · {r.manufacturer_name}
           </p>
         </div>
       ),
     },
-    { key: "category_name", header: "Category", sortable: true, render: (r) => r.category_name },
+    {
+      key: "category_name",
+      header: t.common.category,
+      sortable: true,
+      sortValue: (r) => translateCategory(r.category_name, language),
+      render: (r) => (
+        <span className="block max-w-[125px] truncate text-[12px] text-ink-secondary" title={translateCategory(r.category_name, language)}>
+          {translateCategory(r.category_name, language)}
+        </span>
+      ),
+    },
     {
       key: "available_stock",
-      header: "Avail / Phys",
+      header: t.inventory.cols.availPhys,
       align: "right",
       sortable: true,
       render: (r) => (
-        <div className="tabular-nums">
-          <span className={r.available_stock < r.minimum_stock && r.is_active ? "text-semantic-warning font-semibold" : "font-medium"}>
-            {formatNumber(r.available_stock)}
+        <div className="tabular-nums whitespace-nowrap">
+          <span
+            className={
+              r.available_stock < r.minimum_stock && r.is_active
+                ? "text-semantic-warning font-semibold"
+                : "font-medium"
+            }
+          >
+            {formatNum(r.available_stock, language)}
           </span>
-          <span className="text-ink-tertiary"> / {formatNumber(r.physical_stock)}</span>
-          <span className="block text-[10.5px] text-ink-tertiary">Min {formatNumber(r.minimum_stock)}</span>
+          <span className="text-ink-tertiary"> / {formatNum(r.physical_stock, language)}</span>
+          <span className="block text-[10.5px] text-ink-tertiary">
+            {t.inventory.minPrefix} {formatNum(r.minimum_stock, language)}
+          </span>
         </div>
       ),
     },
     {
       key: "selling_price",
-      header: "Price",
+      header: t.inventory.cols.price,
       align: "right",
       sortable: true,
-      render: (r) => formatTRY(r.selling_price),
+      render: (r) => <span className="whitespace-nowrap">{formatCurrency(r.selling_price, language)}</span>,
     },
     {
       key: "inventory_value",
-      header: "Stock Value",
+      header: t.inventory.cols.value,
       align: "right",
       sortable: true,
-      render: (r) => formatTRY(r.inventory_value),
+      render: (r) => <span className="whitespace-nowrap">{formatCurrency(r.inventory_value, language)}</span>,
     },
     {
       key: "next_fefo_expiry",
-      header: "Next FEFO",
+      header: t.inventory.cols.nextFefo,
       sortable: true,
       render: (r) => (
-        <span className="font-mono text-[12px] text-ink-secondary whitespace-nowrap">
-          {r.next_fefo_expiry ?? "—"}
+        <span className="text-[12px] text-ink-secondary whitespace-nowrap tabular-nums">
+          {r.next_fefo_expiry ? formatDateLocalized(r.next_fefo_expiry, language) : "—"}
         </span>
       ),
     },
     {
       key: "stock_status",
-      header: "Status",
+      header: t.common.status,
       align: "center",
       sortable: true,
       render: (r) => (
@@ -357,20 +374,21 @@ export default function InventoryManagement() {
                   : "neutral"
           }
         >
-          {r.stock_status}
+          {translateStatus(r.stock_status, language)}
         </Badge>
       ),
     },
     {
       key: "actions",
-      header: "Actions",
+      header: t.common.actions,
       align: "right",
       render: (r) => (
-        <div className="inline-flex items-center gap-1" onClick={(e) => e.stopPropagation()}>
+        <div className="inline-flex items-center gap-0.5" onClick={(e) => e.stopPropagation()}>
           <button
             type="button"
             onClick={() => inspectBatches(r)}
-            title="Inspect FEFO batches"
+            title={t.inventory.inspectTip}
+            aria-label={t.inventory.inspectTip}
             className="rounded-lg p-1.5 text-ink-secondary hover:bg-titanium hover:text-glacier transition-colors"
           >
             <Eye className="h-3.5 w-3.5" />
@@ -378,7 +396,8 @@ export default function InventoryManagement() {
           <button
             type="button"
             onClick={() => openEditModal(r)}
-            title="Edit product"
+            title={t.inventory.editTip}
+            aria-label={t.inventory.editTip}
             className="rounded-lg p-1.5 text-ink-secondary hover:bg-titanium hover:text-brand transition-colors"
           >
             <Edit3 className="h-3.5 w-3.5" />
@@ -386,7 +405,8 @@ export default function InventoryManagement() {
           <button
             type="button"
             onClick={() => handleDeleteProduct(r)}
-            title={r.has_history ? "Protected by historical records (deactivate via Edit)" : "Delete unused product"}
+            title={r.has_history ? t.inventory.deleteProtectedTip : t.inventory.deleteTip}
+            aria-label={r.has_history ? t.inventory.deleteProtectedTip : t.inventory.deleteTip}
             className="rounded-lg p-1.5 text-ink-tertiary hover:bg-semantic-danger-bg hover:text-semantic-danger transition-colors"
           >
             <Trash2 className="h-3.5 w-3.5" />
@@ -399,18 +419,17 @@ export default function InventoryManagement() {
   return (
     <div className="space-y-6">
       <PageHeader
-        eyebrow="Inventory & Supply"
-        title="Inventory Management"
-        description={`Track physical vs sale-eligible units, batch-level FEFO priority, valuation, and controlled product CRUD as of ${data.reference_date}.`}
+        title={t.inventory.title}
+        description={t.inventory.subtitle}
         actions={
           <>
             <Button variant="secondary" size="sm" onClick={() => setMasterOpen(true)}>
               <Plus className="h-3.5 w-3.5" />
-              Add Lookup
+              {t.inventory.addLookup}
             </Button>
             <Button variant="primary" size="sm" onClick={openCreateModal}>
               <PackagePlus className="h-3.5 w-3.5" />
-              Register Product
+              {t.inventory.addProduct}
             </Button>
           </>
         }
@@ -418,71 +437,77 @@ export default function InventoryManagement() {
 
       <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <KpiCard
-          label="Catalog Products"
-          value={formatNumber(data.summary.total_products)}
-          sublabel={`${data.summary.in_stock} healthy · ${data.summary.inactive} inactive`}
+          label={t.inventory.kpiProducts}
+          value={formatNum(data.summary.total_products, language)}
+          sublabel={`${formatNum(data.summary.in_stock, language)} ${t.overview.healthy.toLowerCase()} · ${formatNum(data.summary.inactive, language)} ${t.overview.inactive.toLowerCase()}`}
           icon={<Boxes className="h-4 w-4" />}
           accent
         />
         <KpiCard
-          label="Sale-Eligible Units"
-          value={formatNumber(data.summary.total_available_units)}
-          sublabel={`Out of ${formatNumber(data.summary.total_physical_units)} total physical units`}
-          tooltip="Excludes expired batches and inactive products so pharmacy staff see true sellable stock."
+          label={t.inventory.kpiAvailable}
+          value={formatNum(data.summary.total_available_units, language)}
+          sublabel={t.inventory.kpiAvailableSub(formatNum(data.summary.total_physical_units, language))}
+          tooltip={t.inventory.kpiAvailableTip}
           icon={<CheckCircle2 className="h-4 w-4" />}
         />
         <KpiCard
-          label="Physical Stock Valuation"
-          value={formatTRY(data.summary.total_inventory_value, true)}
-          sublabel="Valued at historical batch acquisition cost"
-          tooltip="Calculated as SUM(quantity_on_hand × purchase_items.unit_cost) across all physical batches (BR-037)."
+          label={t.inventory.kpiValue}
+          value={formatCurrency(data.summary.total_inventory_value, language, true)}
+          sublabel={t.inventory.kpiValueSub}
+          tooltip={t.inventory.kpiValueTip}
         />
         <KpiCard
-          label="Restock Alerts"
-          value={formatNumber(data.summary.low_stock + data.summary.out_of_stock)}
-          sublabel={`${data.summary.low_stock} low stock · ${data.summary.out_of_stock} out of stock`}
+          label={t.inventory.kpiAlerts}
+          value={formatNum(data.summary.low_stock + data.summary.out_of_stock, language)}
+          sublabel={`${formatNum(data.summary.low_stock, language)} ${t.overview.lowStock.toLowerCase()} · ${formatNum(data.summary.out_of_stock, language)} ${t.overview.outOfStock.toLowerCase()}`}
         />
       </section>
 
       <Card className="p-5 sm:p-6">
         <SectionHeader
-          title="Product Catalog & Stock Balances"
-          subtitle="Click any row or eye icon to inspect lot numbers, expiration dates, and FEFO allocation order."
+          title={t.inventory.tableTitle}
+          subtitle={t.inventory.tableSub}
           action={
             <div className="flex flex-wrap items-center gap-2">
               <select
-                aria-label="Filter category"
+                aria-label={t.common.category}
                 value={categoryFilter}
                 onChange={(e) => setCategoryFilter(e.target.value)}
                 className="h-8 rounded-xl border border-hairline-strong bg-surface-subtle px-2.5 text-[12px] text-ink"
               >
-                <option value="">All Categories</option>
+                <option value="">{t.common.allCategories}</option>
                 {lookups?.categories.map((c) => (
                   <option key={c.category_id} value={c.category_id}>
-                    {c.category_name}
+                    {translateCategory(c.category_name, language)}
                   </option>
                 ))}
               </select>
               <select
-                aria-label="Filter status"
+                aria-label={t.common.status}
                 value={statusFilter}
                 onChange={(e) => setStatusFilter(e.target.value)}
                 className="h-8 rounded-xl border border-hairline-strong bg-surface-subtle px-2.5 text-[12px] text-ink"
               >
-                <option value="">All Statuses</option>
-                <option value="In Stock">In Stock</option>
-                <option value="Low Stock">Low Stock</option>
-                <option value="Out of Stock">Out of Stock</option>
-                <option value="Inactive">Inactive</option>
+                <option value="">{t.common.allStatuses}</option>
+                <option value="In Stock">{translateStatus("In Stock", language)}</option>
+                <option value="Low Stock">{translateStatus("Low Stock", language)}</option>
+                <option value="Out of Stock">{translateStatus("Out of Stock", language)}</option>
+                <option value="Inactive">{translateStatus("Inactive", language)}</option>
               </select>
             </div>
           }
         />
 
         <DataTable
+          compact
           data={data.products}
           columns={columns}
-          searchPlaceholder="Search product name, barcode, or manufacturer..."
+          searchFilter={(r, q) =>
+            r.product_name.toLowerCase().includes(q) ||
+            r.barcode.toLowerCase().includes(q) ||
+            r.manufacturer_name.toLowerCase().includes(q) ||
+            translateCategory(r.category_name, language).toLowerCase().includes(q)
+          }
           exportFilename={`inventory-catalog-${data.reference_date}.csv`}
           pageSize={15}
           onRowClick={inspectBatches}
@@ -493,32 +518,33 @@ export default function InventoryManagement() {
       <ModalDialog
         open={Boolean(selectedProduct)}
         onOpenChange={(open) => !open && setSelectedProduct(null)}
-        title={selectedProduct ? selectedProduct.product_name : "Batches"}
+        title={selectedProduct ? selectedProduct.product_name : t.inventory.batchModalTitle}
         description={
           selectedProduct
-            ? `Barcode ${selectedProduct.barcode} · FEFO priority evaluated as of ${referenceDate}`
+            ? t.inventory.batchModalSub(
+                selectedProduct.barcode,
+                formatDateLocalized(referenceDate, language)
+              )
             : ""
         }
         maxWidth="max-w-3xl"
       >
         {loadingBatches ? (
-          <p className="py-6 text-center text-[13px] text-ink-secondary">Loading batches...</p>
+          <p className="py-6 text-center text-[13px] text-ink-secondary">{t.common.loading}</p>
         ) : batches.length === 0 ? (
-          <p className="py-6 text-center text-[13px] text-ink-secondary">
-            No purchase batches have been recorded for this product yet.
-          </p>
+          <p className="py-6 text-center text-[13px] text-ink-secondary">{t.inventory.noBatches}</p>
         ) : (
           <div className="overflow-x-auto rounded-xl border border-hairline">
             <table className="w-full text-left text-[12.5px]">
               <thead>
                 <tr className="border-b border-hairline bg-surface-subtle text-[11px] uppercase tracking-wider text-ink-tertiary">
-                  <th className="px-3 py-2.5">FEFO</th>
-                  <th className="px-3 py-2.5">Lot Number</th>
-                  <th className="px-3 py-2.5">Supplier</th>
-                  <th className="px-3 py-2.5">Expiry Date</th>
-                  <th className="px-3 py-2.5 text-right">On Hand / Orig</th>
-                  <th className="px-3 py-2.5 text-right">Unit Cost</th>
-                  <th className="px-3 py-2.5 text-center">Status</th>
+                  <th className="px-3 py-2.5">{t.inventory.batchCols.fefo}</th>
+                  <th className="px-3 py-2.5">{t.inventory.batchCols.lot}</th>
+                  <th className="px-3 py-2.5">{t.inventory.batchCols.supplier}</th>
+                  <th className="px-3 py-2.5">{t.inventory.batchCols.expiry}</th>
+                  <th className="px-3 py-2.5 text-right">{t.inventory.batchCols.onHand}</th>
+                  <th className="px-3 py-2.5 text-right">{t.inventory.batchCols.unitCost}</th>
+                  <th className="px-3 py-2.5 text-center">{t.common.status}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-hairline">
@@ -533,14 +559,22 @@ export default function InventoryManagement() {
                     </td>
                     <td className="px-3 py-2.5 font-mono text-[12px]">{b.lot_number}</td>
                     <td className="px-3 py-2.5 text-ink-secondary">{b.supplier_name}</td>
-                    <td className="px-3 py-2.5 tabular-nums">
-                      {b.expiry_date}{" "}
-                      <span className="text-[11px] text-ink-tertiary">({b.days_until_expiry}d)</span>
+                    <td className="px-3 py-2.5 tabular-nums whitespace-nowrap">
+                      {formatDateLocalized(b.expiry_date, language)}{" "}
+                      <span className="text-[11px] text-ink-tertiary">
+                        (
+                        {b.days_until_expiry < 0
+                          ? t.risk.daysAgo(Math.abs(b.days_until_expiry))
+                          : t.risk.daysLeft(b.days_until_expiry)}
+                        )
+                      </span>
                     </td>
                     <td className="px-3 py-2.5 text-right tabular-nums font-medium">
-                      {b.quantity_on_hand} / {b.purchased_quantity}
+                      {formatNum(b.quantity_on_hand, language)} / {formatNum(b.purchased_quantity, language)}
                     </td>
-                    <td className="px-3 py-2.5 text-right tabular-nums">{formatTRY(b.unit_cost)}</td>
+                    <td className="px-3 py-2.5 text-right tabular-nums">
+                      {formatCurrency(b.unit_cost, language)}
+                    </td>
                     <td className="px-3 py-2.5 text-center">
                       <Badge
                         tone={
@@ -553,7 +587,7 @@ export default function InventoryManagement() {
                                 : "positive"
                         }
                       >
-                        {b.quantity_on_hand === 0 ? "Depleted" : b.expiry_status}
+                        {translateStatus(b.quantity_on_hand === 0 ? "Depleted" : b.expiry_status, language)}
                       </Badge>
                     </td>
                   </tr>
@@ -564,28 +598,32 @@ export default function InventoryManagement() {
         )}
       </ModalDialog>
 
-      {/* Register / Edit Product Modal */}
+      {/* Create / Edit Product Modal */}
       <ModalDialog
         open={formOpen}
         onOpenChange={setFormOpen}
-        title={editing ? "Update Product" : "Register New Product"}
-        description="Validated and persisted through PostgreSQL least-privilege SECURITY DEFINER functions."
+        title={editing ? t.inventory.productModalEdit : t.inventory.productModalCreate}
+        description={t.inventory.productModalDesc}
       >
         <form onSubmit={handleSaveProduct} className="space-y-4 text-[13px]">
           <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
             <div>
-              <label className="mb-1 block text-[12px] font-medium text-ink-secondary">Barcode</label>
+              <label className="mb-1 block text-[12px] font-medium text-ink-secondary">
+                {t.inventory.fields.barcode}
+              </label>
               <input
                 required
                 disabled={Boolean(editing)}
                 value={formState.barcode}
                 onChange={(e) => setFormState((s) => ({ ...s, barcode: e.target.value }))}
-                placeholder="e.g. SYN9000000001"
+                placeholder="SYN9000000001"
                 className="h-9 w-full rounded-xl border border-hairline-strong bg-surface-subtle px-3 text-ink disabled:opacity-60"
               />
             </div>
             <div>
-              <label className="mb-1 block text-[12px] font-medium text-ink-secondary">Selling Price (TRY)</label>
+              <label className="mb-1 block text-[12px] font-medium text-ink-secondary">
+                {t.inventory.fields.price}
+              </label>
               <input
                 required
                 type="number"
@@ -599,19 +637,22 @@ export default function InventoryManagement() {
           </div>
 
           <div>
-            <label className="mb-1 block text-[12px] font-medium text-ink-secondary">Product Name</label>
+            <label className="mb-1 block text-[12px] font-medium text-ink-secondary">
+              {t.inventory.fields.name}
+            </label>
             <input
               required
               value={formState.product_name}
               onChange={(e) => setFormState((s) => ({ ...s, product_name: e.target.value }))}
-              placeholder="e.g. SIM-01 Vitamin D3 Drops"
               className="h-9 w-full rounded-xl border border-hairline-strong bg-surface-subtle px-3 text-ink"
             />
           </div>
 
           <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
             <div>
-              <label className="mb-1 block text-[12px] font-medium text-ink-secondary">Category</label>
+              <label className="mb-1 block text-[12px] font-medium text-ink-secondary">
+                {t.inventory.fields.category}
+              </label>
               <select
                 required
                 value={formState.category_id}
@@ -620,13 +661,15 @@ export default function InventoryManagement() {
               >
                 {lookups?.categories.map((c) => (
                   <option key={c.category_id} value={c.category_id}>
-                    {c.category_name}
+                    {translateCategory(c.category_name, language)}
                   </option>
                 ))}
               </select>
             </div>
             <div>
-              <label className="mb-1 block text-[12px] font-medium text-ink-secondary">Manufacturer</label>
+              <label className="mb-1 block text-[12px] font-medium text-ink-secondary">
+                {t.inventory.fields.manufacturer}
+              </label>
               <select
                 required
                 value={formState.manufacturer_id}
@@ -644,7 +687,9 @@ export default function InventoryManagement() {
 
           <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 items-center">
             <div>
-              <label className="mb-1 block text-[12px] font-medium text-ink-secondary">Minimum Stock Threshold</label>
+              <label className="mb-1 block text-[12px] font-medium text-ink-secondary">
+                {t.inventory.fields.minStock}
+              </label>
               <input
                 required
                 type="number"
@@ -661,16 +706,20 @@ export default function InventoryManagement() {
                 onChange={(e) => setFormState((s) => ({ ...s, is_active: e.target.checked }))}
                 className="h-4 w-4 rounded accent-brand"
               />
-              <span className="text-[13px] text-ink">Active (eligible for new sales)</span>
+              <span className="text-[13px] text-ink">{t.inventory.fields.active}</span>
             </label>
           </div>
 
           <div className="flex justify-end gap-2 pt-3 border-t border-hairline">
             <Button type="button" variant="secondary" onClick={() => setFormOpen(false)}>
-              Cancel
+              {t.common.cancel}
             </Button>
             <Button type="submit" variant="primary" disabled={submitting}>
-              {submitting ? "Saving..." : editing ? "Save Changes" : "Register Product"}
+              {submitting
+                ? t.common.saving
+                : editing
+                  ? t.common.save
+                  : t.inventory.addProduct}
             </Button>
           </div>
         </form>
@@ -680,38 +729,43 @@ export default function InventoryManagement() {
       <ModalDialog
         open={masterOpen}
         onOpenChange={setMasterOpen}
-        title="Add Master Lookup Record"
-        description="Create a new category, manufacturer, or supplier in PostgreSQL."
+        title={t.inventory.lookupModalTitle}
+        description={t.inventory.lookupModalDesc}
       >
         <form onSubmit={handleCreateMaster} className="space-y-4">
           <div>
-            <label className="mb-1 block text-[12px] font-medium text-ink-secondary">Entity Type</label>
+            <label className="mb-1 block text-[12px] font-medium text-ink-secondary">
+              {t.inventory.entityType}
+            </label>
             <select
               value={masterKind}
-              onChange={(e) => setMasterKind(e.target.value as "categories" | "manufacturers" | "suppliers")}
+              onChange={(e) =>
+                setMasterKind(e.target.value as "categories" | "manufacturers" | "suppliers")
+              }
               className="h-9 w-full rounded-xl border border-hairline-strong bg-surface-subtle px-3 text-[13px] text-ink"
             >
-              <option value="categories">Category</option>
-              <option value="manufacturers">Manufacturer</option>
-              <option value="suppliers">Supplier</option>
+              <option value="categories">{t.inventory.entityTypes.categories}</option>
+              <option value="manufacturers">{t.inventory.entityTypes.manufacturers}</option>
+              <option value="suppliers">{t.inventory.entityTypes.suppliers}</option>
             </select>
           </div>
           <div>
-            <label className="mb-1 block text-[12px] font-medium text-ink-secondary">Name</label>
+            <label className="mb-1 block text-[12px] font-medium text-ink-secondary">
+              {t.inventory.entityName}
+            </label>
             <input
               required
               value={masterName}
               onChange={(e) => setMasterName(e.target.value)}
-              placeholder="Enter unique name..."
               className="h-9 w-full rounded-xl border border-hairline-strong bg-surface-subtle px-3 text-[13px] text-ink"
             />
           </div>
           <div className="flex justify-end gap-2 pt-2">
             <Button type="button" variant="secondary" onClick={() => setMasterOpen(false)}>
-              Cancel
+              {t.common.cancel}
             </Button>
             <Button type="submit" variant="primary" disabled={submitting}>
-              {submitting ? "Adding..." : "Create"}
+              {submitting ? t.common.saving : t.common.create}
             </Button>
           </div>
         </form>

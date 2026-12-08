@@ -10,8 +10,15 @@ import {
 } from "recharts";
 import { AlertTriangle, Clock, PackageX, ShieldAlert } from "lucide-react";
 import { useApp } from "@/context/AppContext";
+import {
+  formatCurrency,
+  formatDateLocalized,
+  formatNum,
+  translateCategory,
+  translateStatus,
+} from "@/i18n/formatters";
 import { api } from "@/lib/api";
-import { cn, formatNumber, formatTRY } from "@/lib/utils";
+import { cn } from "@/lib/utils";
 import {
   Badge,
   Card,
@@ -93,7 +100,7 @@ interface RiskResponse {
 }
 
 export default function ExpiryStockRisk() {
-  const { referenceDate } = useApp();
+  const { language, t, referenceDate } = useApp();
   const [nearDays, setNearDays] = useState(30);
   const [tab, setTab] = useState<"expiry" | "stock" | "slow">("expiry");
   const [data, setData] = useState<RiskResponse | null>(null);
@@ -111,7 +118,7 @@ export default function ExpiryStockRisk() {
       });
       setData(res);
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Failed to load risk metrics.");
+      setError(e instanceof Error ? e.message : t.common.loadErrorTitle);
     } finally {
       setLoading(false);
     }
@@ -124,100 +131,213 @@ export default function ExpiryStockRisk() {
   if (loading && !data) {
     return (
       <div>
-        <PageHeader
-          eyebrow="Inventory & Supply"
-          title="Expiry & Stock Risk"
-          description="Prioritize financial exposure across expired batches, near-expiry lots, stockouts, low stock, inactive SKUs, and slow-moving inventory."
-        />
+        <PageHeader title={t.risk.title} description={t.risk.subtitle} />
         <PageSkeleton />
       </div>
     );
   }
 
   if (error || !data) {
-    return <ErrorState message={error ?? "Unable to load risk view."} onRetry={load} />;
+    return <ErrorState message={error ?? t.common.loadErrorTitle} onRetry={load} />;
   }
 
   const s = data.summary;
+  const localizedExposure = data.category_exposure.map((c) => ({
+    ...c,
+    label: translateCategory(c.category_name, language),
+  }));
 
   const expiryCols: ColumnDef<RiskResponse["expiry_batches"][number]>[] = [
     {
       key: "product_name",
-      header: "Product & Lot",
+      header: t.risk.cols.productLot,
       sortable: true,
       render: (r) => (
         <div>
           <p className="font-medium text-ink">{r.product_name}</p>
-          <p className="text-[11px] font-mono text-ink-tertiary">{r.lot_number} · {r.supplier_name}</p>
+          <p className="text-[11px] font-mono text-ink-tertiary">
+            {r.lot_number} · {r.supplier_name}
+          </p>
         </div>
       ),
     },
-    { key: "category_name", header: "Category", sortable: true, render: (r) => r.category_name },
-    { key: "expiry_date", header: "Expiry Date", sortable: true, render: (r) => <span className="font-mono text-[12px]">{r.expiry_date}</span> },
     {
-      key: "days_until_expiry",
-      header: "Days Remaining",
-      align: "right",
+      key: "category_name",
+      header: t.common.category,
+      sortable: true,
+      sortValue: (r) => translateCategory(r.category_name, language),
+      render: (r) => translateCategory(r.category_name, language),
+    },
+    {
+      key: "expiry_date",
+      header: t.risk.cols.expiry,
       sortable: true,
       render: (r) => (
-        <span className={r.days_until_expiry < 0 ? "text-semantic-danger font-semibold" : r.days_until_expiry <= nearDays ? "text-semantic-warning font-medium" : "text-ink-secondary"}>
-          {r.days_until_expiry < 0 ? `${Math.abs(r.days_until_expiry)}d ago` : `${r.days_until_expiry}d`}
+        <span className="text-[12px] text-ink-secondary whitespace-nowrap tabular-nums">
+          {formatDateLocalized(r.expiry_date, language)}
         </span>
       ),
     },
-    { key: "quantity_on_hand", header: "Units", align: "right", sortable: true, render: (r) => formatNumber(r.quantity_on_hand) },
-    { key: "financial_exposure", header: "Exposure (Cost)", align: "right", sortable: true, render: (r) => <span className="font-medium">{formatTRY(r.financial_exposure)}</span> },
+    {
+      key: "days_until_expiry",
+      header: t.risk.cols.remaining,
+      align: "right",
+      sortable: true,
+      render: (r) => (
+        <span
+          className={
+            r.days_until_expiry < 0
+              ? "text-semantic-danger font-semibold"
+              : r.days_until_expiry <= nearDays
+                ? "text-semantic-warning font-medium"
+                : "text-ink-secondary"
+          }
+        >
+          {r.days_until_expiry < 0
+            ? t.risk.daysAgo(Math.abs(r.days_until_expiry))
+            : t.risk.daysLeft(r.days_until_expiry)}
+        </span>
+      ),
+    },
+    {
+      key: "quantity_on_hand",
+      header: t.overview.cols.units,
+      align: "right",
+      sortable: true,
+      render: (r) => formatNum(r.quantity_on_hand, language),
+    },
+    {
+      key: "financial_exposure",
+      header: t.risk.cols.exposure,
+      align: "right",
+      sortable: true,
+      render: (r) => <span className="font-medium">{formatCurrency(r.financial_exposure, language)}</span>,
+    },
     {
       key: "risk_bucket",
-      header: "Classification",
+      header: t.risk.cols.classification,
       align: "center",
       sortable: true,
       render: (r) => (
         <Badge tone={r.risk_bucket === "Expired" ? "danger" : r.risk_bucket === "Near Expiry" ? "warning" : "info"}>
-          {r.risk_bucket}
+          {translateStatus(r.risk_bucket, language)}
         </Badge>
       ),
     },
   ];
 
   const stockCols: ColumnDef<RiskResponse["stock_risks"][number]>[] = [
-    { key: "product_name", header: "Product", sortable: true, render: (r) => <span className="font-medium text-ink">{r.product_name}</span> },
-    { key: "category_name", header: "Category", sortable: true, render: (r) => r.category_name },
-    { key: "physical_stock", header: "Physical", align: "right", sortable: true, render: (r) => formatNumber(r.physical_stock) },
-    { key: "available_stock", header: "Available", align: "right", sortable: true, render: (r) => formatNumber(r.available_stock) },
-    { key: "minimum_stock", header: "Min Stock", align: "right", sortable: true, render: (r) => formatNumber(r.minimum_stock) },
-    { key: "physical_value", header: "Physical Value", align: "right", sortable: true, render: (r) => formatTRY(r.physical_value) },
+    {
+      key: "product_name",
+      header: t.common.product,
+      sortable: true,
+      render: (r) => <span className="font-medium text-ink">{r.product_name}</span>,
+    },
+    {
+      key: "category_name",
+      header: t.common.category,
+      sortable: true,
+      sortValue: (r) => translateCategory(r.category_name, language),
+      render: (r) => translateCategory(r.category_name, language),
+    },
+    {
+      key: "physical_stock",
+      header: t.risk.cols.physical,
+      align: "right",
+      sortable: true,
+      render: (r) => formatNum(r.physical_stock, language),
+    },
+    {
+      key: "available_stock",
+      header: t.risk.cols.available,
+      align: "right",
+      sortable: true,
+      render: (r) => formatNum(r.available_stock, language),
+    },
+    {
+      key: "minimum_stock",
+      header: t.overview.cols.minStock,
+      align: "right",
+      sortable: true,
+      render: (r) => formatNum(r.minimum_stock, language),
+    },
+    {
+      key: "physical_value",
+      header: t.risk.cols.physValue,
+      align: "right",
+      sortable: true,
+      render: (r) => formatCurrency(r.physical_value, language),
+    },
     {
       key: "stock_status",
-      header: "Status",
+      header: t.common.status,
       align: "center",
       sortable: true,
       render: (r) => (
         <Badge tone={r.stock_status === "Out of Stock" ? "danger" : r.stock_status === "Low Stock" ? "warning" : "neutral"}>
-          {r.stock_status}
+          {translateStatus(r.stock_status, language)}
         </Badge>
       ),
     },
   ];
 
   const slowCols: ColumnDef<RiskResponse["slow_moving"][number]>[] = [
-    { key: "product_name", header: "Product", sortable: true, render: (r) => <span className="font-medium text-ink">{r.product_name}</span> },
-    { key: "category_name", header: "Category", sortable: true, render: (r) => r.category_name },
-    { key: "available_stock", header: "Eligible Stock", align: "right", sortable: true, render: (r) => formatNumber(r.available_stock) },
-    { key: "units_sold_window", header: "Sold (Last 90d)", align: "right", sortable: true, render: (r) => formatNumber(r.units_sold_window) },
-    { key: "last_sale_date", header: "Last Sale Date", sortable: true, render: (r) => <span className="font-mono text-[12px] text-ink-secondary">{r.last_sale_date ?? "Never sold"}</span> },
-    { key: "tied_capital", header: "Tied Capital", align: "right", sortable: true, render: (r) => <span className="font-medium">{formatTRY(r.tied_capital)}</span> },
+    {
+      key: "product_name",
+      header: t.common.product,
+      sortable: true,
+      render: (r) => <span className="font-medium text-ink">{r.product_name}</span>,
+    },
+    {
+      key: "category_name",
+      header: t.common.category,
+      sortable: true,
+      sortValue: (r) => translateCategory(r.category_name, language),
+      render: (r) => translateCategory(r.category_name, language),
+    },
+    {
+      key: "available_stock",
+      header: t.risk.cols.available,
+      align: "right",
+      sortable: true,
+      render: (r) => formatNum(r.available_stock, language),
+    },
+    {
+      key: "units_sold_window",
+      header: t.risk.cols.sold90,
+      align: "right",
+      sortable: true,
+      render: (r) => formatNum(r.units_sold_window, language),
+    },
+    {
+      key: "last_sale_date",
+      header: t.risk.cols.lastSale,
+      sortable: true,
+      render: (r) => (
+        <span className="text-[12px] text-ink-secondary tabular-nums whitespace-nowrap">
+          {r.last_sale_date ? formatDateLocalized(r.last_sale_date, language) : t.risk.neverSold}
+        </span>
+      ),
+    },
+    {
+      key: "tied_capital",
+      header: t.risk.cols.tiedCapital,
+      align: "right",
+      sortable: true,
+      render: (r) => <span className="font-medium">{formatCurrency(r.tied_capital, language)}</span>,
+    },
   ];
+
+  const daySuffix = language === "tr" ? "g" : "d";
 
   return (
     <div className="space-y-6">
       <PageHeader
-        eyebrow="Inventory & Supply"
-        title="Expiry & Stock Risk Monitoring"
-        description={`Evaluated against reference date ${data.meta.reference_date}. Clearly separates blocked expired stock, near-expiry exposure, low stock, stockouts, and inactive SKUs.`}
+        title={t.risk.title}
+        description={t.risk.subtitle}
         actions={
           <div className="inline-flex items-center gap-1.5 rounded-xl border border-hairline bg-surface-subtle p-1 text-[12px]">
-            <span className="px-2 text-ink-tertiary">Near-Expiry Window:</span>
+            <span className="px-2 text-ink-tertiary">{t.risk.windowLabel}:</span>
             {[30, 60, 90].map((d) => (
               <button
                 key={d}
@@ -228,7 +348,8 @@ export default function ExpiryStockRisk() {
                   nearDays === d ? "bg-titanium text-ink shadow-sm" : "text-ink-secondary hover:text-ink"
                 )}
               >
-                {d}d
+                {d}
+                {daySuffix}
               </button>
             ))}
           </div>
@@ -237,58 +358,60 @@ export default function ExpiryStockRisk() {
 
       <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <KpiCard
-          label="Expired Exposure"
-          value={formatTRY(s.expired_value, true)}
-          sublabel={`${s.expired_batches} batches · ${formatNumber(s.expired_units)} units blocked from sale`}
-          tooltip={`Batches where expiry_date < ${data.meta.reference_date}. Automatically rejected by PostgreSQL FEFO triggers.`}
+          label={t.risk.kpiExpired}
+          value={formatCurrency(s.expired_value, language, true)}
+          sublabel={`${formatNum(s.expired_batches, language)} ${t.common.batches} · ${formatNum(s.expired_units, language)} ${t.common.units}`}
           icon={<ShieldAlert className="h-4 w-4 text-semantic-danger" />}
         />
         <KpiCard
-          label={`Near Expiry (≤${nearDays}d)`}
-          value={formatTRY(s.near_expiry_value, true)}
-          sublabel={`${s.near_expiry_batches} batches · ${formatNumber(s.near_expiry_units)} units expiring soon`}
+          label={t.risk.kpiNear(nearDays)}
+          value={formatCurrency(s.near_expiry_value, language, true)}
+          sublabel={`${formatNum(s.near_expiry_batches, language)} ${t.common.batches} · ${formatNum(s.near_expiry_units, language)} ${t.common.units}`}
           icon={<Clock className="h-4 w-4 text-semantic-warning" />}
           accent
         />
         <KpiCard
-          label="Low & Out of Stock"
-          value={formatNumber(s.out_of_stock_count + s.low_stock_count)}
-          sublabel={`${s.out_of_stock_count} out of stock · ${s.low_stock_count} low stock (active)`}
+          label={t.risk.kpiStockAlerts}
+          value={formatNum(s.out_of_stock_count + s.low_stock_count, language)}
+          sublabel={`${formatNum(s.out_of_stock_count, language)} ${t.overview.outOfStock.toLowerCase()} · ${formatNum(s.low_stock_count, language)} ${t.overview.lowStock.toLowerCase()}`}
           icon={<AlertTriangle className="h-4 w-4" />}
         />
         <KpiCard
-          label="Inactive & Slow Capital"
-          value={formatTRY(s.inactive_physical_value + s.slow_moving_capital, true)}
-          sublabel={`${s.inactive_count} inactive SKUs · ${s.slow_moving_count} slow-moving`}
+          label={t.risk.kpiInactiveSlow}
+          value={formatCurrency(s.inactive_physical_value + s.slow_moving_capital, language, true)}
+          sublabel={`${formatNum(s.inactive_count, language)} ${t.overview.inactive.toLowerCase()} · ${formatNum(s.slow_moving_count, language)} ${t.risk.tabs.slow.toLowerCase()}`}
           icon={<PackageX className="h-4 w-4" />}
         />
       </section>
 
       <ChartCard
-        title="Financial Exposure by Category"
-        subtitle={`Acquisition cost (TRY) locked in Expired vs Near-Expiry (≤${nearDays} days) batches as of ${data.meta.reference_date}`}
+        title={t.risk.chartTitle}
+        subtitle={t.risk.chartSub(nearDays, formatDateLocalized(data.meta.reference_date, language))}
         action={
           <div className="flex items-center gap-4 text-[12px] text-ink-secondary">
             <span className="inline-flex items-center gap-1.5">
               <span className="h-2.5 w-2.5 rounded-sm bg-semantic-danger" />
-              Expired
+              {translateStatus("Expired", language)}
             </span>
             <span className="inline-flex items-center gap-1.5">
               <span className="h-2.5 w-2.5 rounded-sm bg-semantic-warning" />
-              Near Expiry (≤{nearDays}d)
+              {t.risk.kpiNear(nearDays)}
             </span>
           </div>
         }
       >
         <div className="h-[280px] w-full pt-2">
           <ResponsiveContainer width="100%" height="100%">
-            <BarChart data={data.category_exposure} margin={{ top: 8, right: 8, left: 0, bottom: 20 }}>
+            <BarChart data={localizedExposure} margin={{ top: 8, right: 8, left: 0, bottom: 20 }}>
               <CartesianGrid stroke="var(--chart-grid)" strokeDasharray="3 4" vertical={false} />
-              <XAxis dataKey="category_name" angle={-20} textAnchor="end" interval={0} height={60} tick={{ fill: "var(--chart-tick)", fontSize: 11 }} axisLine={false} tickLine={false} />
-              <YAxis tickFormatter={(v) => formatTRY(Number(v), true)} tick={{ fill: "var(--chart-tick)", fontSize: 11 }} axisLine={false} tickLine={false} width={62} />
+              <XAxis dataKey="label" angle={-20} textAnchor="end" interval={0} height={64} tick={{ fill: "var(--chart-tick)", fontSize: 11 }} axisLine={false} tickLine={false} />
+              <YAxis tickFormatter={(v) => formatCurrency(Number(v), language, true)} tick={{ fill: "var(--chart-tick)", fontSize: 11 }} axisLine={false} tickLine={false} width={68} />
               <Tooltip
                 contentStyle={chartTooltipStyle}
-                formatter={(v: number, name: string) => [formatTRY(v), name === "expired_value" ? "Expired Value" : `Near Expiry (≤${nearDays}d)`]}
+                formatter={(v: number, name: string) => [
+                  formatCurrency(v, language),
+                  name === "expired_value" ? t.risk.kpiExpired : t.risk.kpiNear(nearDays),
+                ]}
               />
               <Bar dataKey="expired_value" stackId="exp" fill="var(--chart-danger)" radius={[0, 0, 0, 0]} maxBarSize={32} />
               <Bar dataKey="near_expiry_value" stackId="exp" fill="var(--chart-warning)" radius={[6, 6, 0, 0]} maxBarSize={32} />
@@ -299,27 +422,27 @@ export default function ExpiryStockRisk() {
 
       <Card className="p-5 sm:p-6">
         <SectionHeader
-          title="Actionable Risk Register"
-          subtitle="Explicit threshold rules: Expired (< ref date), Near Expiry (0..window), Low Stock (0 < avail < min), Out of Stock (avail = 0), Inactive (is_active = false)."
+          title={t.risk.tableTitle}
+          tooltip={t.risk.tableTip}
           action={
             <div className="inline-flex rounded-xl border border-hairline bg-surface-subtle p-0.5 text-[12px]">
               {(
                 [
-                  { id: "expiry", label: `Expiry Batches (${data.expiry_batches.length})` },
-                  { id: "stock", label: `Stock & Inactive (${data.stock_risks.length})` },
-                  { id: "slow", label: `Slow / Unsold (${data.slow_moving.length})` },
+                  { id: "expiry", label: `${t.risk.tabs.expiry} (${data.expiry_batches.length})` },
+                  { id: "stock", label: `${t.risk.tabs.stock} (${data.stock_risks.length})` },
+                  { id: "slow", label: `${t.risk.tabs.slow} (${data.slow_moving.length})` },
                 ] as const
-              ).map((t) => (
+              ).map((tb) => (
                 <button
-                  key={t.id}
+                  key={tb.id}
                   type="button"
-                  onClick={() => setTab(t.id)}
+                  onClick={() => setTab(tb.id)}
                   className={cn(
                     "rounded-lg px-3 py-1 font-medium transition-all",
-                    tab === t.id ? "bg-titanium text-ink shadow-sm" : "text-ink-secondary hover:text-ink"
+                    tab === tb.id ? "bg-titanium text-ink shadow-sm" : "text-ink-secondary hover:text-ink"
                   )}
                 >
-                  {t.label}
+                  {tb.label}
                 </button>
               ))}
             </div>
@@ -328,27 +451,42 @@ export default function ExpiryStockRisk() {
 
         {tab === "expiry" && (
           <DataTable
+            compact
             data={data.expiry_batches}
             columns={expiryCols}
-            searchPlaceholder="Search product, lot number, or supplier..."
+            searchFilter={(r, q) =>
+              r.product_name.toLowerCase().includes(q) ||
+              r.lot_number.toLowerCase().includes(q) ||
+              r.supplier_name.toLowerCase().includes(q) ||
+              translateCategory(r.category_name, language).toLowerCase().includes(q)
+            }
             exportFilename={`expiry-risk-batches-${data.meta.reference_date}.csv`}
             pageSize={12}
           />
         )}
         {tab === "stock" && (
           <DataTable
+            compact
             data={data.stock_risks}
             columns={stockCols}
-            searchPlaceholder="Search low stock, stockout, or inactive SKU..."
+            searchFilter={(r, q) =>
+              r.product_name.toLowerCase().includes(q) ||
+              translateCategory(r.category_name, language).toLowerCase().includes(q) ||
+              translateStatus(r.stock_status, language).toLowerCase().includes(q)
+            }
             exportFilename={`stock-status-risks-${data.meta.reference_date}.csv`}
             pageSize={12}
           />
         )}
         {tab === "slow" && (
           <DataTable
+            compact
             data={data.slow_moving}
             columns={slowCols}
-            searchPlaceholder="Search slow-moving or unsold product..."
+            searchFilter={(r, q) =>
+              r.product_name.toLowerCase().includes(q) ||
+              translateCategory(r.category_name, language).toLowerCase().includes(q)
+            }
             exportFilename={`slow-moving-inventory-${data.meta.reference_date}.csv`}
             pageSize={12}
           />

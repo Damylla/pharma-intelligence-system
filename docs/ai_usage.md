@@ -13,7 +13,7 @@ This document provides a transparent record of artificial intelligence (AI) tool
 
 ## 3. Scope of Assistance
 
-- Project roadmap planning and Architecture Decision Records (ADR-001 through ADR-006)
+- Project roadmap planning and Architecture Decision Records (ADR-001 through ADR-007)
 - Synthetic pharmacy simulation modeling (`src/synthetic/`)
 - PostgreSQL least-privilege `SECURITY DEFINER` refactoring (`database/security_hardening.sql`)
 - FastAPI REST endpoints (`backend/`) and React + TypeScript + Tailwind CSS UI (`frontend/`)
@@ -49,6 +49,6 @@ No real patient records, prescription identifiers, personal identity numbers, co
 | Phase 07 | Security hardening & FastAPI backend | Non-superuser `pharma_tx_owner`, login roles, 10 API routers | Verified via role privilege tests and API endpoint tests |
 | Phase 08 | React/TypeScript macOS Pro UI | Design system, dual-layer shell, 11 full modules | Verified via `tsc --noEmit`, `vite build`, and 2 real-browser QA passes |
 | Phase 09 | Advanced analytics (ABC/XYZ & Forecasting) | Configurable ABC/XYZ & chronological leakage-free forecasting | Verified out-of-sample WAPE/MAE/RMSE and numerical ground-truth tests |
-| Phase 10 | Automated QA & visual refinement | 26 isolated Pytest tests, visual audit fixes, 14 real screenshots | Verified 26/26 Pytest passing, 0 browser console/HTTP errors |
-| Phase 11 | Turkish BMB 309 Academic Report | Structured Turkish report drafting & table/figure assembly | Verified all numbers against live DB, EDA JSON, and benchmark reports |
-| Phase 12 | Turkish Presentation & Windows Launcher | Slide narrative, speaking notes, `start.ps1`/`start.bat`, final README | Verified end-to-end startup workflow and delivery completeness |
+| Phase 10 | Automated QA, EN/TR localization & visual refinement | 26 isolated Pytest tests, centralized EN/TR i18n, minimalist Apple UI cleanup, leak-free interval calibration, 26 real screenshots | Verified 26/26 Pytest passing (`20.21s`), 0 browser console/HTTP errors, 0px overflow |
+| Phase 11 | Turkish BMB 309 Academic Report | Structured Turkish report drafting & table/figure assembly | Verified all numbers against live DB, EDA report, and non-empty `EXPLAIN` benchmarks |
+| Phase 12 | Turkish Presentation & Windows Launcher | Slide narrative, speaking notes, `start.ps1`/`start.bat`, final README | Verified end-to-end `start.ps1 -NoBrowser` HTTP 200 readiness & clean teardown |

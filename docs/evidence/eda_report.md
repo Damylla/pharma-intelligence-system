@@ -37,6 +37,8 @@
 | Seasonal Naive (7-Day) | Baseline | 17.69% | 17.26% | 33.68 | 42.35 |
 | Naive (Previous Day) | Baseline | 31.68% | 28.93% | 56.46 | 74.53 |
 
+> **Leak-Free Uncertainty Interval Calibration:** Test-window 80% empirical prediction intervals are calibrated strictly on **Validation** residuals (`2026-06-01` – `2026-08-31`, 10th–90th percentiles) without touching the Test set. On the untouched Sep–Nov 2026 Test window, the Validation-calibrated 80% band achieved **`71.4%` empirical out-of-sample coverage** (reflecting modest autumn seasonal demand variance increases relative to summer validation).
+
 ## 4. Generated Visual Evidence
 
 - `docs/evidence/charts/01_monthly_revenue_profit.png`
