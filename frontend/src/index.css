@@ -1,0 +1,193 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  /* Light Mode — Spacious Apple-Inspired Precision */
+  :root {
+    --bg-canvas: #f5f5f7;
+    --bg-rail: #ececf0;
+    --bg-sidebar: #ffffff;
+    --bg-surface: #ffffff;
+    --bg-surface-subtle: #f7f7fa;
+    --bg-surface-elevated: #ffffff;
+    --bg-titanium: #eaeaef;
+
+    --text-primary: #141416;
+    --text-secondary: #5c5c64;
+    --text-tertiary: #86868b;
+
+    --border-hairline: rgba(20, 20, 22, 0.08);
+    --border-strong: rgba(20, 20, 22, 0.14);
+
+    /* Calibrated Periwinkle + Glacier Blue for WCAG AA on white */
+    --brand-primary: #4f63df;
+    --brand-primary-hover: #4154cc;
+    --brand-mist: rgba(104, 124, 245, 0.11);
+    --brand-mist-strong: rgba(104, 124, 245, 0.18);
+    --brand-ink: #3849b8;
+
+    --glacier-primary: #1895c4;
+    --glacier-mist: rgba(67, 188, 232, 0.12);
+    --glacier-ink: #0f6f94;
+
+    --semantic-positive: #1f8a5b;
+    --semantic-positive-bg: rgba(31, 138, 91, 0.1);
+    --semantic-warning: #a8640b;
+    --semantic-warning-bg: rgba(230, 162, 60, 0.14);
+    --semantic-danger: #c43d3d;
+    --semantic-danger-bg: rgba(229, 92, 92, 0.11);
+    --semantic-info: #1895c4;
+    --semantic-info-bg: rgba(67, 188, 232, 0.12);
+
+    --shadow-card: 0 1px 2px rgba(20, 20, 22, 0.03), 0 0 0 1px rgba(20, 20, 22, 0.06);
+    --shadow-card-hover: 0 8px 24px rgba(20, 20, 22, 0.07), 0 0 0 1px rgba(20, 20, 22, 0.1);
+    --shadow-elevated: 0 20px 48px rgba(20, 20, 22, 0.12), 0 0 0 1px rgba(20, 20, 22, 0.08);
+
+    --chart-primary: #576cf0;
+    --chart-secondary: #22a7d6;
+    --chart-tertiary: #8e8e98;
+    --chart-quaternary: #7c6ae6;
+    --chart-positive: #28a06c;
+    --chart-warning: #d4891c;
+    --chart-danger: #d44d4d;
+    --chart-grid: rgba(20, 20, 22, 0.06);
+    --chart-tick: #787882;
+  }
+
+  /* Dark Mode (Default Signature Experience) — macOS Pro Graphite */
+  .dark {
+    --bg-canvas: #141416;
+    --bg-rail: #101012;
+    --bg-sidebar: #18181a;
+    --bg-surface: #1c1c1e;
+    --bg-surface-subtle: #232326;
+    --bg-surface-elevated: #252528;
+    --bg-titanium: #2c2c2e;
+
+    --text-primary: #f5f5f7;
+    --text-secondary: #a0a0a8;
+    --text-tertiary: #72727b;
+
+    --border-hairline: rgba(255, 255, 255, 0.075);
+    --border-strong: rgba(255, 255, 255, 0.14);
+
+    /* Signature Periwinkle #687CF5 + Glacier Blue #43BCE8 */
+    --brand-primary: #687cf5;
+    --brand-primary-hover: #7a8cf7;
+    --brand-mist: rgba(104, 124, 245, 0.15);
+    --brand-mist-strong: rgba(104, 124, 245, 0.24);
+    --brand-ink: #b2bfff;
+
+    --glacier-primary: #43bce8;
+    --glacier-mist: rgba(67, 188, 232, 0.14);
+    --glacier-ink: #9be0f7;
+
+    --semantic-positive: #3cc88c;
+    --semantic-positive-bg: rgba(60, 200, 140, 0.13);
+    --semantic-warning: #ebb04d;
+    --semantic-warning-bg: rgba(235, 176, 77, 0.14);
+    --semantic-danger: #ef6d6d;
+    --semantic-danger-bg: rgba(239, 109, 109, 0.14);
+    --semantic-info: #43bce8;
+    --semantic-info-bg: rgba(67, 188, 232, 0.14);
+
+    --shadow-card:
+      inset 0 1px 0 rgba(255, 255, 255, 0.045),
+      0 1px 2px rgba(0, 0, 0, 0.35),
+      0 0 0 1px rgba(255, 255, 255, 0.065);
+    --shadow-card-hover:
+      inset 0 1px 0 rgba(255, 255, 255, 0.07),
+      0 12px 30px rgba(0, 0, 0, 0.45),
+      0 0 0 1px rgba(255, 255, 255, 0.11);
+    --shadow-elevated:
+      inset 0 1px 0 rgba(255, 255, 255, 0.06),
+      0 24px 56px rgba(0, 0, 0, 0.6),
+      0 0 0 1px rgba(255, 255, 255, 0.1);
+
+    --chart-primary: #687cf5;
+    --chart-secondary: #43bce8;
+    --chart-tertiary: #8e8e98;
+    --chart-quaternary: #9a8af7;
+    --chart-positive: #3cc88c;
+    --chart-warning: #ebb04d;
+    --chart-danger: #ef6d6d;
+    --chart-grid: rgba(255, 255, 255, 0.06);
+    --chart-tick: #82828c;
+  }
+
+  html {
+    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+    scroll-behavior: smooth;
+  }
+
+  body {
+    background-color: var(--bg-canvas);
+    color: var(--text-primary);
+    font-family: Inter, -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif;
+    font-size: 14px;
+    line-height: 1.5;
+  }
+
+  *:focus-visible {
+    outline: 2px solid var(--brand-primary);
+    outline-offset: 2px;
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Understated macOS translucent chrome */
+.glass-bar {
+  background-color: rgba(255, 255, 255, 0.8);
+  backdrop-filter: saturate(180%) blur(18px);
+  -webkit-backdrop-filter: saturate(180%) blur(18px);
+}
+
+.dark .glass-bar {
+  background-color: rgba(20, 20, 22, 0.8);
+}
+
+/* Controlled atmospheric lighting for the Business Intelligence Insights panel */
+.bi-insights-surface {
+  background:
+    radial-gradient(120% 80% at 85% 0%, rgba(104, 124, 245, 0.09) 0%, transparent 55%),
+    radial-gradient(90% 70% at 15% 100%, rgba(67, 188, 232, 0.07) 0%, transparent 55%),
+    var(--bg-surface);
+}
+
+.dark .bi-insights-surface {
+  background:
+    radial-gradient(120% 75% at 85% 0%, rgba(104, 124, 245, 0.14) 0%, transparent 58%),
+    radial-gradient(90% 65% at 15% 100%, rgba(67, 188, 232, 0.09) 0%, transparent 58%),
+    linear-gradient(180deg, #1f2025 0%, #1a1a1d 100%);
+}
+
+/* Subtle macOS scrollbars */
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: var(--border-strong);
+  border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: var(--text-tertiary);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

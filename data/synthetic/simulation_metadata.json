@@ -1,0 +1,54 @@
+{
+  "random_seed": 42,
+  "timezone": "Europe/Istanbul",
+  "currency": "TRY",
+  "start_date": "2024-12-01",
+  "end_date": "2026-11-30",
+  "reference_date": "2026-11-30",
+  "disclaimer": "All product prices, margins, demand curves, seasonal patterns, and transaction records are purely synthetic modeling assumptions generated for academic and portfolio demonstration. They do not represent real pharmacy or patient data.",
+  "counts": {
+    "categories": 15,
+    "manufacturers": 30,
+    "suppliers": 10,
+    "products": 1000,
+    "purchases": 1535,
+    "purchase_items": 3643,
+    "sales": 50000,
+    "sale_requests": 103761,
+    "expected_sale_items": 104215,
+    "product_events": 7009,
+    "price_updates": 6984,
+    "product_deactivations": 25
+  },
+  "expected_financials_try": {
+    "total_revenue": 104920606.76,
+    "total_cogs": 67502127.12,
+    "total_gross_profit": 37418479.64,
+    "gross_margin_pct": 35.66
+  },
+  "reference_date_snapshot": {
+    "reference_date": "2026-11-30",
+    "expired_batches": 263,
+    "expired_units": 2763,
+    "near_expiry_30d_batches": 42,
+    "near_expiry_30d_units": 390,
+    "low_stock_active_products": 19,
+    "out_of_stock_active_products": 22,
+    "inactive_products": 25,
+    "never_sold_products": 12
+  },
+  "sha256_checksums": {
+    "products_db.csv": "df0d73b05ed1bbafd6381fa4ec361bfdcee2c2feba40eb7154cf431ad6dbccf8",
+    "products_simulation_features.csv": "6915dfbbb9c63ca1b45d4532b34a483a1420c0b26fd5dbbc88bd95105de833d1",
+    "purchases.csv": "0cfe9517b235b96716cee8eb20f62290cad9f136f37fd50936ba2e4f137fec21",
+    "purchase_items.csv": "80477b38818d27387ae444062e7fcd99d0e1f1a634a34bd586e36fd9165022da",
+    "sales.csv": "7d7f0e0d4ba0d0d9abae4ccfdd3c7f38a75bd5ebef37bf90ecd274e1a1e50797",
+    "sale_requests.csv": "19d25987f9f150bb84dc978495ce764ab546c05691aa3accda82d76da8fc6bdc",
+    "expected_sale_items.csv": "e729d05ef3df00e13e777d28af206164a09d806da68e0016f57651e6ae89c2ad",
+    "product_events.csv": "b4d32f71a173647f9bc542c06f7ad991017470a971d59e5086369911cc216c69",
+    "categories.csv": "442a95a28c533566a3c4c090d3702a53a917180aa173f20ac0108ffefa8b89fb",
+    "manufacturers.csv": "056157131de8f702c24401de5e52cad674b90942f668f773493d1a84e0502d55",
+    "suppliers.csv": "c95f24438ce96de6c5484680fe01b14655d62a5b369b33be20c27ddbe4907aa7",
+    "products.csv": "880fc89357030ef4b283c6f18bc808db12766d037b0d0fbceae11df9811381ee"
+  }
+}

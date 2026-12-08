@@ -260,3 +260,9 @@ data/private/
 # Operating system files
 .DS_Store
 Thumbs.db
+
+# Frontend (Node / Vite / TypeScript)
+node_modules/
+frontend/dist/
+frontend/.vite/
+*.tsbuildinfo

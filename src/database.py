@@ -1,14 +1,20 @@
 """
 Pharma Intelligence System
 Central PostgreSQL database connection module.
+
+Supports three explicit privilege tiers (ADR-003):
+- Admin engine (get_engine): DB_USER / DB_PASSWORD (DDL, data loading, isolated tests)
+- Operational application engine (get_app_engine): DB_APP_USER / DB_APP_PASSWORD (pharma_app)
+- Read-only analyst engine (get_analyst_engine): DB_ANALYST_USER / DB_ANALYST_PASSWORD (pharma_analyst)
 """
 
 import os
 from pathlib import Path
+from typing import Optional
 
 from dotenv import load_dotenv
 from sqlalchemy import create_engine, text
-from sqlalchemy.engine import URL
+from sqlalchemy.engine import Engine, URL
 
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
@@ -35,6 +41,28 @@ if missing_variables:
         + ", ".join(missing_variables)
     )
 
+
+def _build_engine(user: str, password: str, pool_size: int = 5, max_overflow: int = 10) -> Engine:
+    url = URL.create(
+        drivername="postgresql+psycopg2",
+        username=user,
+        password=password,
+        host=os.getenv("DB_HOST"),
+        port=int(os.environ["DB_PORT"]),
+        database=os.getenv("DB_NAME"),
+    )
+    return create_engine(
+        url,
+        pool_pre_ping=True,
+        pool_size=pool_size,
+        max_overflow=max_overflow,
+        connect_args={
+            "connect_timeout": 5,
+            "options": "-c timezone=Europe/Istanbul",
+        },
+    )
+
+
 DATABASE_URL = URL.create(
     drivername="postgresql+psycopg2",
     username=os.getenv("DB_USER"),
@@ -44,23 +72,68 @@ DATABASE_URL = URL.create(
     database=os.getenv("DB_NAME"),
 )
 
-engine = create_engine(
-    DATABASE_URL,
-    pool_pre_ping=True,
+engine = _build_engine(
+    user=os.environ["DB_USER"],
+    password=os.environ["DB_PASSWORD"],
     pool_size=5,
     max_overflow=10,
-    connect_args={
-        "connect_timeout": 5,
-        "options": "-c timezone=Europe/Istanbul",
-    },
 )
 
+_app_engine: Optional[Engine] = None
+_analyst_engine: Optional[Engine] = None
 
-def get_engine():
+
+def get_engine() -> Engine:
+    """Return administrative SQLAlchemy engine (for setup, loading, and isolated tests)."""
     return engine
 
 
-def check_connection():
+def get_app_engine() -> Engine:
+    """Return least-privilege operational engine (pharma_app_user, non-superuser)."""
+    global _app_engine
+    if _app_engine is None:
+        load_dotenv(PROJECT_ROOT / ".env", override=False)
+        user = os.getenv("DB_APP_USER")
+        password = os.getenv("DB_APP_PASSWORD")
+        if not user or not password:
+            raise RuntimeError(
+                "Missing least-privilege application credentials (DB_APP_USER / DB_APP_PASSWORD). "
+                "Run 'python -m src.setup_roles' to configure non-superuser database roles."
+            )
+        _app_engine = _build_engine(user=user, password=password, pool_size=8, max_overflow=12)
+    return _app_engine
+
+
+def get_analyst_engine() -> Engine:
+    """Return strictly read-only analyst engine (pharma_analyst_user, for SQL Analytics Lab)."""
+    global _analyst_engine
+    if _analyst_engine is None:
+        load_dotenv(PROJECT_ROOT / ".env", override=False)
+        user = os.getenv("DB_ANALYST_USER")
+        password = os.getenv("DB_ANALYST_PASSWORD")
+        if not user or not password:
+            raise RuntimeError(
+                "Missing least-privilege analyst credentials (DB_ANALYST_USER / DB_ANALYST_PASSWORD). "
+                "Run 'python -m src.setup_roles' to configure non-superuser database roles."
+            )
+        _analyst_engine = _build_engine(user=user, password=password, pool_size=4, max_overflow=6)
+    return _analyst_engine
+
+
+def dispose_all_engines() -> None:
+    """Cleanly dispose all initialized SQLAlchemy connection pools."""
+    global _app_engine, _analyst_engine
+    engine.dispose()
+    if _app_engine is not None:
+        _app_engine.dispose()
+        _app_engine = None
+    if _analyst_engine is not None:
+        _analyst_engine.dispose()
+        _analyst_engine = None
+
+
+def check_connection(target_engine: Optional[Engine] = None):
+    eng = target_engine or engine
     query = text("""
         SELECT
             current_database() AS database_name,
@@ -72,12 +145,13 @@ def check_connection():
             CURRENT_TIMESTAMP AS connection_time
     """)
 
-    with engine.connect() as connection:
+    with eng.connect() as connection:
         result = connection.execute(query)
         return dict(result.mappings().one())
 
 
-def get_database_summary():
+def get_database_summary(target_engine: Optional[Engine] = None):
+    eng = target_engine or engine
     query = text("""
         SELECT
             (
@@ -98,7 +172,7 @@ def get_database_summary():
             ) AS total_indexes
     """)
 
-    with engine.connect() as connection:
+    with eng.connect() as connection:
         result = connection.execute(query)
         return dict(result.mappings().one())
 
@@ -126,4 +200,4 @@ if __name__ == "__main__":
         raise SystemExit(1) from None
 
     finally:
-        engine.dispose()
+        dispose_all_engines()

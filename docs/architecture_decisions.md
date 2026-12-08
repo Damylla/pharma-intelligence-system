@@ -1,0 +1,111 @@
+# Architecture Decision Records (ADRs)
+
+## Pharma Intelligence System
+
+This document records significant technical and architectural decisions made during the continuation and completion of the Pharma Intelligence System (Phases 05–12), preserving full alignment with the BMB 309 relational database architecture established in Phases 01–04.
+
+---
+
+## ADR-001: Application Stack Evolution (FastAPI + React/TypeScript over Streamlit)
+
+- **Date:** 2026-12-08
+- **Status:** Approved & Adopted (2026-12-08)
+- **Context:**
+  - Early planning documents (`README.md`, `docs/project_scope.md`, `docs/methodology.md`) originally proposed Streamlit + Plotly.
+  - At the end of Phase 04, `app.py` was an empty 0-byte file and `pages/` contained only `.gitkeep`, meaning no UI implementation existed yet.
+  - Project requirements prioritize a refined, commercial-grade Apple-inspired user experience with light/dark modes, responsive layouts, accessible keyboard navigation, strict API boundaries, and least-privilege PostgreSQL connection pools.
+- **Decision:**
+  - Build the frontend with **React + TypeScript + Vite + Tailwind CSS + Lucide Icons + Recharts** (`frontend/`).
+  - Build the backend API layer with **FastAPI + Pydantic v2 + SQLAlchemy 2.x** (`backend/`), connecting directly to the existing PostgreSQL 18.7 schema (`pharma_intelligence`).
+  - Retain PostgreSQL as the central source of truth: all core financial, inventory, risk, supplier, and analytical metrics are computed through parameterized SQL queries, views, and PL/pgSQL functions rather than replacing SQL with Python-only calculations.
+- **Consequences:**
+  - Clear separation of concerns between presentation (`frontend/`), REST API (`backend/`), data engineering & analytics (`src/`), and relational database (`database/`).
+  - Enables dedicated least-privilege database engines (`pharma_app_user` for operational API endpoints, `pharma_analyst_user` for read-only SQL Analytics Lab).
+  - Historical Phase 01–04 documents remain preserved; this architectural evolution is transparently documented in the README and BMB 309 academic report.
+
+---
+
+## ADR-002: Python 3.14.3 and Node.js 24.14.0 Runtime Compatibility
+
+- **Date:** 2026-12-08
+- **Status:** Verified
+- **Context:**
+  - Local environment runs **Python 3.14.3** (`.venv`), **PostgreSQL 18.7**, and **Node.js v24.14.0 / npm 11.9.0**.
+  - Existing virtual environment contains `SQLAlchemy 2.1.10`, `psycopg2-binary 2.9.13`, `pandas 3.1.2`, `numpy 2.5.5`, `pytest 9.2.0`, `starlette 1.10.0`, `uvicorn 0.56.0`.
+- **Decision:**
+  - Verify prebuilt `cp314` Windows wheels via `pip install --dry-run` before installing `fastapi`, `pydantic`, `httpx`, `scikit-learn`, `scipy`, and `statsmodels`.
+  - Pin verified versions in `requirements.txt` after installation so clean installs remain reproducible.
+
+---
+
+## ADR-003: Least-Privilege PostgreSQL Roles and Non-Superuser `SECURITY DEFINER` Ownership
+
+- **Date:** 2026-12-08
+- **Status:** Approved (2026-12-08) — Implementation in Progress
+- **Context:**
+  - Phase 04 established `pharma_app` (`NOLOGIN`) and `pharma_analyst` (`NOLOGIN`), and marked `register_purchase` and `register_sale` as `SECURITY DEFINER` with `search_path = pg_catalog, public, pg_temp`.
+  - However, both functions are currently owned by the `postgres` superuser, and `.env` currently connects as `postgres`.
+  - Routine application execution must not use the `postgres` superuser, and `SECURITY DEFINER` functions should not execute with superuser privileges.
+- **Decision:**
+  - Create a dedicated non-superuser `NOLOGIN` role `pharma_tx_owner` granted only the exact table/sequence privileges needed by `register_purchase`, `register_sale`, and audited master-data CRUD functions (`create_product`, `update_product`, `delete_unused_product`, `create_category`, `create_manufacturer`, `create_supplier`).
+  - Transfer ownership of all `SECURITY DEFINER` functions from `postgres` to `pharma_tx_owner` while keeping `SET search_path TO pg_catalog, public, pg_temp` (explicitly placing `pg_temp` last per PostgreSQL security guidelines).
+  - Create dedicated non-superuser `LOGIN` roles:
+    - `pharma_app_user` (member of `pharma_app`) for the FastAPI application runtime.
+    - `pharma_analyst_user` (member of `pharma_analyst`) for the read-only SQL Analytics Lab.
+  - Keep `postgres` exclusively for administrative DDL initialization, bulk data loading, and isolated schema testing.
+  - Store local development credentials exclusively in gitignored `.env`, documenting required variable names in `.env.example` without secrets.
+- **Consequences:**
+  - `pharma_app` retains zero direct `INSERT/UPDATE/DELETE` privileges on any table; all mutations pass through audited PL/pgSQL functions and triggers.
+  - `pharma_analyst_user` enforces read-only SQL Lab execution at the database privilege level (defense in depth).
+
+---
+
+## ADR-004: Chronological Synthetic Data Replay Through Real Database Transaction Functions
+
+- **Date:** 2026-12-08
+- **Status:** Adopted
+- **Context:**
+  - Phase 05 requires 1,000 products, 15 categories, 30 manufacturers, 10 suppliers, and exactly 50,000 successful sales over 24 months (`2024-12-01` to `2026-11-30`, `Europe/Istanbul`, `seed=42`).
+  - `register_sale` reads the current `products.selling_price` and `products.is_active` at execution time and enforces FEFO, expiry, chronology, stock availability, and `stock_movements` via database triggers.
+  - Bypassing triggers or bulk-copying raw `sale_items` would violate the requirement not to bypass database integrity mechanisms.
+- **Decision:**
+  - Generate deterministic chronological event streams (`PURCHASE`, `PRICE_UPDATE`, `PRODUCT_STATUS`, `SALE`) in Python (`src/synthetic/demand.py` and `src/synthetic/simulator.py`), strictly separating simulation-only features (`base_unit_cost`, `target_margin`, `popularity`, `preferred_supplier_id`) from database table columns.
+  - Load master tables (`categories`, `manufacturers`, `suppliers`, `products`) with explicit mapping from synthetic IDs to PostgreSQL `IDENTITY` keys.
+  - Replay all purchases, periodic price adjustments, product deactivations, and all 50,000 sales in strict chronological order using PostgreSQL's own `register_purchase(...)`, `register_sale(...)`, and `UPDATE products` in batched atomic transactions with progress reporting and idempotency guards.
+- **Consequences:**
+  - Every single one of the 50,000 sales is validated by PostgreSQL triggers, FEFO allocation, and stock movement integrity rules.
+  - Historical `sale_items.unit_price` and `sale_items.unit_cost` genuinely differ from final `products.selling_price` and later batch costs, demonstrating BR-020 and BR-041 authentically.
+
+---
+
+## ADR-005: Explicit Dual-Date Temporal Model (Simulation Reference Date vs. Live Date)
+
+- **Date:** 2026-12-08
+- **Status:** Adopted
+- **Context:**
+  - The synthetic operational dataset covers `2024-12-01` through `2026-11-30` (`REFERENCE_DATE = 2026-11-30`), whereas live system time is later (`2026-12-08` and onward).
+  - Existing Phase 04 views (`vw_inventory_details`, `vw_product_stock`) evaluate expiry against `CURRENT_TIMESTAMP AT TIME ZONE 'Europe/Istanbul'`, while `get_available_stock(p_product_id, p_reference_date)` already accepts an explicit reference date parameter.
+- **Decision:**
+  - Preserve all five Phase 04 views without breaking changes.
+  - Expose an explicit, user-visible **Reference Date Mode** across the API and UI:
+    - `simulation` (`2026-11-30`): Default for historical analytics, ABC/XYZ, demand forecasting, and reproducible synthetic inventory-risk snapshots.
+    - `live` (`CURRENT_DATE` in `Europe/Istanbul`): Used for live Transaction Center operations and live operational expiry monitoring.
+  - Display the active reference date clearly on all analytics and risk screens so KPI labels and date ranges remain strictly temporally consistent.
+
+
+---
+
+## ADR-006: Visual Identity Update — Apple macOS Pro Graphite Healthcare Intelligence System
+
+- **Date:** 2026-12-08
+- **Status:** Adopted (Supersedes Initial Green-Dominant Palette)
+- **Context:**
+  - User provided a primary visual direction update inspired by an Apple macOS Pro-style graphite healthcare intelligence interface, emphasizing refined obsidian/graphite surfaces, compact-yet-readable typography, dual-layer navigation (icon rail + expandable contextual sidebar), subtle hairline borders, controlled top-edge lighting, and periwinkle/glacier-blue data visualizations.
+  - The interface must remain original (zero copied reference branding or patient-clinical features), slightly more spacious and intuitive for non-technical pharmacy owners, and strictly grounded in actual PostgreSQL data (no fabricated AI insights).
+- **Decision:**
+  - Adopt **Dark Mode as the default signature experience** using Obsidian (`#141416`), Graphite (`#1C1C1E`), Titanium (`#2C2C2E`), Periwinkle (`#687CF5`), Glacier Blue (`#43BCE8`), and Silver White (`#F5F5F7`), paired with an equally polished, spacious Apple-inspired Light Mode (`#F5F5F7` canvas, `#FFFFFF` cards, calibrated accessible periwinkle `#4F63DF` and glacier `#1895C4`).
+  - Implement a **dual-layer navigation shell**: a compact 56px icon navigation rail for workspace switching paired with an expandable 228px contextual sidebar, refined breadcrumbs in the translucent top header bar, and a responsive mobile drawer.
+  - Standardize Recharts visualizations around periwinkle and glacier-blue series with subtle vertical gradient fills and crisp dark/light floating tooltips.
+  - Include a visually distinctive **Business Intelligence Insights** panel powered 100% by deterministic PostgreSQL queries and rule-based financial/inventory diagnostics (never misrepresenting deterministic analytics as generative AI).
+- **Consequences:**
+  - Stronger visual distinction, cohesive pro-grade hierarchy, lower visual fatigue in long analytical sessions, and seamless toggling between signature Dark Mode and crisp Light Mode.
