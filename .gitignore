@@ -266,3 +266,7 @@ node_modules/
 frontend/dist/
 frontend/.vite/
 *.tsbuildinfo
+
+# Windows launcher runtime logs and PID state
+logs/
+.runtime/

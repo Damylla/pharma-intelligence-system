@@ -1,0 +1,14 @@
+{
+  "pgBinDir": "C:\\Program Files\\PostgreSQL\\18\\bin",
+  "pgDataDir": "%USERPROFILE%\\PostgreSQL\\pharma-data",
+  "pgHost": "127.0.0.1",
+  "pgPort": 5432,
+  "backendHost": "127.0.0.1",
+  "backendPort": 8000,
+  "frontendHost": "127.0.0.1",
+  "frontendPort": 5173,
+  "pgReadyTimeoutSec": 30,
+  "backendReadyTimeoutSec": 60,
+  "frontendReadyTimeoutSec": 45,
+  "keepPostgresOnExit": false
+}

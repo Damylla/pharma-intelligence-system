@@ -7,8 +7,6 @@ from fastapi import APIRouter, Query
 from sqlalchemy import text
 
 from backend.utils import clean_rows, resolve_date_range, translate_db_error
-from src.analytics.abc_xyz import compute_abc_xyz
-from src.analytics.forecasting import run_demand_forecast
 from src.database import get_app_engine
 
 router = APIRouter(prefix="/analytics", tags=["Advanced Analytics"])
@@ -25,6 +23,8 @@ def get_abc_xyz(
     x_cv_max: float = Query(default=0.50, ge=0.1, le=2.0),
     y_cv_max: float = Query(default=1.00, ge=0.3, le=3.5),
 ):
+    from src.analytics.abc_xyz import compute_abc_xyz
+
     start, end, _ = resolve_date_range(start_date, end_date, reference_date)
     try:
         return compute_abc_xyz(
@@ -46,6 +46,8 @@ def get_demand_forecast(
     target: str = Query(default="units", pattern="^(units|revenue)$"),
     horizon_days: int = Query(default=30, ge=7, le=90),
 ):
+    from src.analytics.forecasting import run_demand_forecast
+
     try:
         result = run_demand_forecast(
             category_id=category_id,

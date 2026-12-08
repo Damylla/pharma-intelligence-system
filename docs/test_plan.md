@@ -93,3 +93,25 @@
 - **`SECURITY DEFINER` non-superuser audit:** `test_security_definer_functions_owned_by_non_superuser_with_safe_search_path` verified all 8 functions are owned by `pharma_tx_owner` (`rolsuper = False`) with `search_path = pg_catalog, public, pg_temp`.
 - **Chronological forecasting & leak-free uncertainty check:** `test_abc_xyz_and_forecasting_chronological_integrity` verified strict disjoint Train/Validation/Test splits, confirmed `Seasonal Ridge` (`14.12%` Test WAPE) outperforms Naive (`28.93%`) and 7-Day Seasonal Naive (`17.26%`), and verified that Test 80% prediction intervals are calibrated strictly on Validation residuals (`71.4%` out-of-sample test coverage).
 - **Bilingual EN/TR persistence & minimalist UI QA:** Verified persistent `EN | TR` toggle across reloads (`localStorage`), `tr-TR` vs `en-US` number/currency/percentage/date formatting, localized insights/categories/models/checks, lowercase SQL headers without Turkish dotted-`İ` conversion, instant Dark/Light surface repaint, and `0px` horizontal overflow on Desktop (`1440×900`) and Mobile (`390×844`).
+
+## 4. Windows PowerShell 5.1 Startup & Lifecycle Regression Matrix (ADR-008)
+
+Executed via `powershell -NoProfile -ExecutionPolicy Bypass -File .\tests\test_launcher_ps51.ps1 -IncludeColdPostgresTest` on Windows PowerShell `5.1.26100.9818` (**`14/14 PASSED`**) plus true cold-start `start.bat` real-browser acceptance:
+
+| Case ID | Scenario | Verification Assertion | Actual Result | Status |
+|---|---|---|---|---|
+| `T01` | PowerShell 5.1 AST syntax check | `Parser::ParseFile` on `start.ps1` | `0` parse errors | PASS |
+| `T02` | `-Diagnostics` read-only mode | Checks `.env`, `.venv`, Node, Vite, PG, ports, DB login | `Exit=0`, `0` blocking issues | PASS |
+| `T03` | Missing `.env` file (`-EnvFile`) | Fails fast before starting any process | `Exit=1`, clear error, `0` servers started | PASS |
+| `T04` | Incomplete `.env` (secret hygiene) | Reports missing keys; zero secret leakage | `Exit=1`, `secretLeaked=False` | PASS |
+| `T05` | Occupied backend port conflict | Reports owning PID; preserves unrelated listener; blocks frontend | `Exit=1`, `listenerPreserved=True`, `feBlocked=True` | PASS |
+| `T06` | Occupied frontend port conflict | Reports owning PID; preserves unrelated listener; blocks backend | `Exit=1`, `listenerPreserved=True`, `beBlocked=True` | PASS |
+| `T07a` | Bad `DB_APP_PASSWORD` credentials | Fails DB verification with zero secret leakage | `Exit=1`, `secretLeaked=False` | PASS |
+| `T07b` | Backend readiness timeout rollback | Cleans backend stub + child listener; never starts Vite | `Exit=1`, `beCleaned=True`, `feSkipped=True` | PASS |
+| `T08` | Frontend startup failure rollback | Rolls back both Vite and already-started FastAPI | `Exit=1`, `beRolledBack=True`, `feRolledBack=True` | PASS |
+| `T09` | Launch from foreign working directory | Invoked from `%TEMP%` via `start.bat -SmokeTest` | `Exit=0`, script-relative paths resolved | PASS |
+| `T10` | Warm start + duplicate launch + clean stop | Second launch detects healthy app without duplicates; shutdown preserves external PG & releases ports | `up=True`, `dupOk=True`, `samePids=True`, `released=True`, `extPgPreserved=True` | PASS |
+| `T11a` | Cold start Cycle 1 (PostgreSQL stopped) | Auto-starts PG 18.7, FastAPI, Vite; verifies `50,000` sales via proxy; stops Vite + FastAPI + PG | `coldBefore=True`, `Exit=0`, `stoppedAll=True` | PASS |
+| `T11b` | Cold relaunch Cycle 2 (`-KeepPostgres`) | Re-starts PG 18.7 from cold state; verifies proxied data; releases app ports while keeping PG warm | `Exit=0`, `portsClean=True`, `pgKeptWarm=True` | PASS |
+| `T12` | Log sanitization & zero proxy errors | Audits `logs/launcher.log`, `logs/backend.*`, `logs/frontend.*` | `secretLeaked=False`, `frontendProxyEconnRefused=False` | PASS |
+| `E2E-BAT` | True cold-start `start.bat` + real browser QA | Stopped PG → `start.bat` → Chromium `http://localhost:5173` (`24M`, `TR`, `/forecasting`, `/system-health`) | PG auto-started, FastAPI `2.3s`, Vite+proxy `3.1s`; `50,000` sales, `₺104.92M`, `0` console/HTTP/`ECONNREFUSED` errors | PASS |

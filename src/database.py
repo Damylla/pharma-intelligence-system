@@ -18,8 +18,9 @@ from sqlalchemy.engine import Engine, URL
 
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
+ENV_FILE = Path(os.getenv("PHARMA_ENV_FILE", str(PROJECT_ROOT / ".env")))
 
-load_dotenv(PROJECT_ROOT / ".env")
+load_dotenv(ENV_FILE)
 
 REQUIRED_VARIABLES = [
     "DB_HOST",
@@ -92,7 +93,7 @@ def get_app_engine() -> Engine:
     """Return least-privilege operational engine (pharma_app_user, non-superuser)."""
     global _app_engine
     if _app_engine is None:
-        load_dotenv(PROJECT_ROOT / ".env", override=False)
+        load_dotenv(ENV_FILE, override=False)
         user = os.getenv("DB_APP_USER")
         password = os.getenv("DB_APP_PASSWORD")
         if not user or not password:
@@ -108,7 +109,7 @@ def get_analyst_engine() -> Engine:
     """Return strictly read-only analyst engine (pharma_analyst_user, for SQL Analytics Lab)."""
     global _analyst_engine
     if _analyst_engine is None:
-        load_dotenv(PROJECT_ROOT / ".env", override=False)
+        load_dotenv(ENV_FILE, override=False)
         user = os.getenv("DB_ANALYST_USER")
         password = os.getenv("DB_ANALYST_PASSWORD")
         if not user or not password:

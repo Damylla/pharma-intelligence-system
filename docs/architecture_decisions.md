@@ -130,3 +130,32 @@ This document records significant technical and architectural decisions made dur
 - **Consequences:**
   - Instant, zero-reload switching between polished English and natural Turkish across all 11 modules with cleaner visual density and zero horizontal overflow on desktop/mobile.
   - Strictly leak-free out-of-sample uncertainty evaluation and non-empty query performance benchmarks.
+
+---
+
+## ADR-008: Production Windows Startup Orchestration, Lazy Analytics Imports, Strict Vite Port/Proxy & Lifecycle Governance
+
+- **Date:** 2026-12-09
+- **Status:** Adopted
+- **Context:**
+  - Manual Windows startup testing from a cold machine state exposed two compounding failures: (1) PostgreSQL `10061` connection refused on `localhost:5432`, and (2) Vite opening on `127.0.0.1:5173` while FastAPI was unreachable on `127.0.0.1:8000`, producing repeated proxy `ECONNREFUSED` errors.
+  - Forensic investigation identified six verified root causes:
+    1. **RC-1 (User-Managed PostgreSQL 18.7 Cluster):** Local PostgreSQL 18.7 runs as a user-managed cluster (`C:\Program Files\PostgreSQL\18\bin`, `%USERPROFILE%\PostgreSQL\pharma-data`) rather than an auto-started Windows Service; the previous `start.ps1` only checked TCP connectivity and never started PostgreSQL.
+    2. **RC-2 (Slow Eager Analytics Imports Blocking Uvicorn Bind):** `backend/routers/analytics.py` eagerly imported `src/analytics/forecasting.py` (`scikit-learn`, `scipy`, `pandas`, `numpy`) at FastAPI module import time, causing a measured **`24.83s`** cold startup delay before Uvicorn bound `127.0.0.1:8000`. The legacy launcher started Vite immediately in parallel, timed out after `15s`, ignored the failure warning, and opened the browser anyway.
+    3. **RC-3 (Duplicate Vite CLI Arguments & Silent Port Drift):** `frontend/package.json` passed `--port 5173` while `start.ps1` appended `-- --host 127.0.0.1 --port 5173`, and `frontend/vite.config.ts` omitted `strictPort: true` and configurable proxy targets.
+    4. **RC-4 (Opaque Failures & Shallow Health Probes):** Separate unlogged console windows hid crashes, `/api/ping` did not verify live PostgreSQL connectivity, and no premature-exit detection existed.
+    5. **RC-5 (Process Governance & Windows `.venv` Launcher Stub Orphans):** No duplicate instance detection, port conflict reporting, partial-startup rollback, or external PostgreSQL preservation existed. Additionally, on Windows Python 3.14, `.venv\Scripts\python.exe` (`venvlauncher.exe`) spawns a child `python.exe` process running Uvicorn; terminating only the parent stub PID orphaned the listener on port `8000`.
+    6. **RC-6 (`start.bat` Double-Click Ergonomics):** Missing `-NoProfile`, missing exit-code propagation, and immediate window closure on errors when double-clicked from Windows Explorer.
+- **Decision:**
+  - **Lazy Analytics Imports (`backend/routers/analytics.py`):** Defer `compute_abc_xyz` and `run_demand_forecast` imports into their respective route handlers, reducing FastAPI startup from **`24.83s` down to `2.3s–3.2s`** (`~8x` faster) while preserving identical runtime behavior.
+  - **Live DB-Backed Readiness Endpoint (`backend/main.py`):** Add `GET /api/ready` executing a live `pharma_app_user` connectivity check (`200 ready` or `503 not_ready`, zero credentials exposed), keeping `/api/ping` backwards-compatible.
+  - **Strict Vite Config (`frontend/package.json`, `frontend/vite.config.ts`):** Remove duplicate `--port` flag from `package.json`, bind `host: "127.0.0.1"`, enforce `strictPort: true`, and support `VITE_API_TARGET` for proxy routing.
+  - **5-Stage PowerShell 5.1 Orchestrator (`start.ps1`, `start.bat`, `launcher.config.json`):**
+    1. Script-relative paths (working-directory independent, space/non-ASCII safe), layered configuration (`CLI > Env > .env > launcher.config.json`), and centralized secret scrubbing (`Protect-SanitizedText`) across console output and `logs/*.log`.
+    2. Automatic discovery and safe startup of the existing PostgreSQL 18 cluster via `pg_ctl.exe start -l logs\postgres.log` (never running `initdb`, never mutating data/credentials, never killing unrelated PostgreSQL instances), followed by `pg_isready` and `pharma_app_user` DB verification.
+    3. Strict sequential startup gate: PostgreSQL verified → FastAPI launched directly via `.venv\Scripts\python.exe` & verified via `/api/ready` → Vite launched directly via `node.exe` + `vite.js --strictPort` & verified via BOTH frontend HTTP and proxied `/api/ready` → browser opened last.
+    4. Full process/instance governance: healthy duplicate instance reuse, port conflict diagnostics without killing unrelated processes, descendant + bound TCP listener PID tracking (`.runtime/launcher-state.json`) to eliminate Windows `.venv` stub orphans, automatic partial-startup rollback, graceful shutdown, and external PostgreSQL session preservation.
+    5. Built-in `-Diagnostics`, `-SmokeTest`, `-NoBrowser`, and `-KeepPostgres` modes, plus `start.bat` Explorer double-click error pause and exit-code preservation.
+- **Consequences:**
+  - Double-clicking `start.bat` from a cold Windows state (PostgreSQL stopped) reliably starts PostgreSQL 18.7, FastAPI (`~2.3–3.2s`), and Vite + verified API proxy (`~3–4s`), opening a live database-backed UI with zero manual commands and zero `ECONNREFUSED` proxy errors.
+  - Permanently covered by a 14-case Windows PowerShell 5.1 regression suite (`tests/test_launcher_ps51.ps1`).

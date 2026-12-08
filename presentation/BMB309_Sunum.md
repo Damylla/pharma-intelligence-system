@@ -44,7 +44,7 @@
 - **Konuşma Notu (`[Konuşmacı 3]`):** Kronolojik Eğitim/Doğrulama/Test ayrımıyla veri sızıntısını engelledik; belirsizlik bandını dahi test verisine dokunmadan doğrulama kalıntılarından hesapladık. Sentetik verideki tahmin doğruluğunun gerçek dünya klinik/ticari doğruluk kanıtı olmadığını da hem arayüzde hem raporda şeffafça belirttik.
 
 ## Slayt 9 — Canlı Uygulama Demosu Akışı (İki Dilli EN/TR ve Yedek Ekran Görüntüleriyle)
-- **Canlı Demo Adımları (4–5 Dakika — `start.bat` ile önceden açılmış `http://localhost:5173`):**
+- **Canlı Demo Adımları (4–5 Dakika — `start.bat` çift tıklama ile PostgreSQL 18.7 + FastAPI + Vite otomatik açılmış `http://localhost:5173`):**
   1. **Yönetici Özeti (`/`):** Üst çubuktaki **EN | TR** dil geçişini ve Koyu/Açık tema geçişini göster (`01b_executive_overview_dark_tr.png`, `02b_executive_overview_light_tr.png`), dönem filtresini `90G` → `24A` (`₺104,92 Mn`, `50.000` satış) değiştir, İş Zekâsı İçgörülerine değin.
   2. **Stok Yönetimi (`/inventory`):** Bir ürüne tıkla, **FEFO Parti Denetçisi** modalında `Süresi Doldu` ve `#1 Geçerli` partileri göster (`05b_inventory_fefo_modal_tr.png`).
   3. **SKT ve Stok Riski (`/risk`):** `30g` → `60g` eşiğini değiştirerek anlık SQL risk hesaplamasını göster (`07_expiry_stock_risk.png`).
@@ -54,5 +54,5 @@
 - **Acil Yedek Planı:** Demo anında ağ/sunucu sorunu olursa `docs/evidence/screenshots/` altındaki 26 iki dilli gerçek ekran görüntüsü (slayt destesine gömülü) doğrudan sunulur.
 
 ## Slayt 10 — Test Sonuçları, Kısıtlar, Gelecek Çalışmalar ve Kapanış
-- **Ekranda:** `26/26` Pytest + `5/5` SQL testi + `0` tarayıcı hatası + doğrulanmış tek komutlu Windows başlatıcı (`start.bat`); kısıtlar (sentetik veri, vergi/iade/reçete kapsam dışı); gelecek çalışmalar (iade/fire hareketleri, teslimat süresi takibi, çok şubeli yapı) ve Yapay Zekâ Kullanım Beyanı.
+- **Ekranda:** `26/26` Pytest + `5/5` SQL testi + `14/14` PowerShell 5.1 Windows başlatıcı testi + `0` tarayıcı/proxy hatası (otomatik PostgreSQL 18.7 + FastAPI + Vite başlatan `start.bat`); kısıtlar (sentetik veri, vergi/iade/reçete kapsam dışı); gelecek çalışmalar (iade/fire hareketleri, teslimat süresi takibi, çok şubeli yapı) ve Yapay Zekâ Kullanım Beyanı.
 - **Konuşma Notu (`[Konuşmacı 3]`):** Özetle; tüm iş kuralları PostgreSQL'de doğrulanmış, 26 otomatik testten tam puan almış, sezgisel ve tekrarlanabilir bir karar destek sistemi geliştirdik. Sorularınızı memnuniyetle yanıtlayabiliriz.

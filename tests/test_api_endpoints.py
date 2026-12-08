@@ -23,6 +23,7 @@ def test_core_get_endpoints_return_200_with_real_data():
 
         for path in [
             "/api/ping",
+            "/api/ready",
             "/api/sales?start_date=2026-09-01&end_date=2026-11-30",
             "/api/inventory/products?reference_date=2026-11-30",
             "/api/profitability?start_date=2026-09-01&end_date=2026-11-30",

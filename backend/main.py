@@ -25,7 +25,7 @@ from backend.routers import (
     suppliers,
     transactions,
 )
-from src.database import dispose_all_engines
+from src.database import check_connection, dispose_all_engines, get_app_engine
 
 
 @asynccontextmanager
@@ -70,6 +70,31 @@ async def safe_exception_handler(_request: Request, _exc: Exception):
 @app.get("/api/ping", tags=["System Health"])
 def ping():
     return {"status": "ok", "service": "pharma-intelligence-api"}
+
+
+@app.get("/api/ready", tags=["System Health"])
+def readiness():
+    """Verify both FastAPI runtime and live least-privilege PostgreSQL connectivity."""
+    try:
+        info = check_connection(get_app_engine())
+        return {
+            "status": "ready",
+            "service": "pharma-intelligence-api",
+            "database": "connected",
+            "database_name": info["database_name"],
+            "role": info["database_user"],
+            "postgresql_version": info["postgresql_version"],
+        }
+    except Exception:
+        return JSONResponse(
+            status_code=503,
+            content={
+                "status": "not_ready",
+                "service": "pharma-intelligence-api",
+                "database": "disconnected",
+                "detail": "Database connection is not ready.",
+            },
+        )
 
 
 app.include_router(overview.router, prefix="/api")

@@ -114,33 +114,46 @@ pharma-intelligence-system/
 │   ├── setup_roles.py           # Idempotent least-privilege role & .env initializer (no hardcoded passwords)
 │   ├── synthetic/               # Phase 05 config, master_data, demand, chronological simulator, validation & loader
 │   └── analytics/               # ABC/XYZ engine, chronological demand forecasting, EDA & EXPLAIN benchmarks
-├── tests/                       # 26 Pytest tests + 5 SQL integration test scripts
+├── tests/                       # 26 Pytest tests + 5 SQL integration scripts + 14-case PS 5.1 launcher regression suite
 ├── notebooks/                   # Reproducible Jupyter notebook (01_eda_and_analytics.ipynb)
 ├── docs/                        # Requirements, ER diagram (PNG+MD), ADRs, test plan, evidence charts & screenshots
 ├── report/                      # Complete Turkish BMB 309 Academic Report (Markdown + print-ready HTML)
 ├── presentation/                # Turkish Academic Presentation (script + interactive HTML slide deck)
-├── start.ps1 / start.bat        # One-command Windows startup workflow
+├── start.bat / start.ps1        # Production Windows 5-stage launcher (auto PostgreSQL 18 + FastAPI + Vite + diagnostics)
+├── launcher.config.json         # Portable launcher defaults (PostgreSQL paths, ports, timeouts, lifecycle policy)
 ├── .env.example                 # Safe environment variable template (no real credentials)
 └── requirements.txt             # Exact pinned Python 3.14.3 dependencies
 ```
 
 ---
 
-## 7. Quick Start (Windows One-Command Launch)
+## 7. Quick Start (Zero-Setup Windows Launch)
 
-Once PostgreSQL is initialized and `.env` is configured, start both the FastAPI backend and React frontend with a single double-click or terminal command:
+Double-click **`start.bat`** in Windows Explorer or run **`.\start.ps1`** in Windows PowerShell 5.1 — **no manual PostgreSQL startup, virtual-environment activation, or separate terminals required**:
 
 ```powershell
-# PowerShell
+# Standard launch (auto-starts existing PostgreSQL 18 cluster if stopped, verifies DB + FastAPI + Vite proxy, opens browser)
 .\start.ps1
 
 # Or double-click / Command Prompt
 start.bat
+
+# Read-only environment & connectivity diagnostics (checks .env, .venv, Node, Vite, PostgreSQL, ports, app-role DB login)
+.\start.ps1 -Diagnostics
+
+# Automated end-to-end startup + proxied /api/overview verification + clean shutdown (CI / smoke test)
+.\start.ps1 -SmokeTest -NoBrowser
+
+# Keep launcher-started PostgreSQL running after exiting the app
+.\start.ps1 -KeepPostgres
 ```
 
 - **Web Application:** `http://localhost:5173`
+- **Live Readiness Probe:** `http://127.0.0.1:8000/api/ready` (verifies live `pharma_app_user` PostgreSQL connectivity)
 - **Interactive OpenAPI Docs:** `http://127.0.0.1:8000/docs`
-- Press `ENTER` in the launcher window to stop both servers cleanly.
+- **Sanitized Runtime Logs:** `logs/launcher.log`, `logs/backend.{stdout,stderr}.log`, `logs/frontend.{stdout,stderr}.log`, `logs/postgres.log` (git-ignored; passwords scrubbed automatically)
+- **Portable Configuration:** Local defaults (`C:\Program Files\PostgreSQL\18\bin`, `%USERPROFILE%\PostgreSQL\pharma-data`, ports, timeouts) live in [launcher.config.json](launcher.config.json) and can be overridden via environment variables or CLI flags (`-PgBinDir`, `-PgDataDir`, `-BackendPort`, `-FrontendPort`).
+- Press **`ENTER`** (or `Ctrl+C`) in the launcher window to stop managed services cleanly. If PostgreSQL was already running externally before launch, the launcher preserves it on exit.
 
 ---
 
@@ -210,6 +223,9 @@ npm --prefix frontend run dev -- --host 127.0.0.1 --port 5173
 # Run full automated Pytest suite (26 tests; mutating tests run in isolated temp schemas)
 .\.venv\Scripts\python.exe -m pytest -v --tb=short
 
+# Run Windows PowerShell 5.1 launcher & lifecycle regression suite (14 tests including cold PG start/stop/relaunch)
+powershell -NoProfile -ExecutionPolicy Bypass -File .\tests\test_launcher_ps51.ps1 -IncludeColdPostgresTest
+
 # Run EXPLAIN (ANALYZE, BUFFERS) indexed vs. sequential-scan benchmarks
 .\.venv\Scripts\python.exe -m src.analytics.generate_sql_and_benchmarks
 
@@ -220,11 +236,11 @@ npm --prefix frontend run dev -- --host 127.0.0.1 --port 5173
 npm --prefix frontend run build
 ```
 
-**Verified Results (2026-12-08):**
+**Verified Results (2026-12-09):**
 - **Dataset Loaded:** `1,000` products, `15` categories, `30` manufacturers, `10` suppliers, `1,535` purchases, `3,643` batches, `50,000` sales, `104,215` sale items, `107,858` stock movements (`₺104,920,606.76` revenue, `₺67,502,127.12` historical COGS, `₺37,418,479.64` gross profit, `0` integrity violations).
-- **Automated Tests:** `26/26` Pytest passing (`20.21s`) + `5/5` SQL integration scripts passing + `npm --prefix frontend run build` (`0` errors, `2,085` modules).
-- **Real-Browser Bilingual QA:** Verified across all 11 modules in **English & Turkish**, **Dark & Light**, and **Desktop (`1440×900`) & Mobile (`390×844`)** with `0` console errors, `0` failed HTTP requests, `0px` table/page horizontal overflow, and `26` screenshots archived in [docs/evidence/screenshots/](docs/evidence/screenshots/).
-- **Windows One-Command Launcher:** Verified end-to-end via `start.ps1 -NoBrowser` (PostgreSQL connectivity check, FastAPI + Vite HTTP `200` readiness probe, and clean process teardown).
+- **Automated Tests:** `26/26` Pytest passing (`19.20s`) + `5/5` SQL integration scripts passing + `14/14` Windows PowerShell 5.1 launcher regression tests passing + `npm --prefix frontend run build` (`0` errors, `2,085` modules).
+- **Real-Browser Bilingual & Cold-Start QA:** Verified across all 11 modules in **English & Turkish**, **Dark & Light**, and **Desktop (`1440×900`) & Mobile (`390×844`)**, plus full end-to-end **cold-start `start.bat` browser acceptance** (PostgreSQL initially stopped → auto-started PostgreSQL 18.7 → FastAPI ready in `2.3s` → Vite + proxied `/api/ready` ready in `3.1s` → live `50,000` sales, `/forecasting`, and `/system-health` verified with `0` console errors, `0` failed HTTP requests, and `0` `ECONNREFUSED` entries in `logs/frontend.stderr.log`). `26` screenshots archived in [docs/evidence/screenshots/](docs/evidence/screenshots/).
+- **Windows Startup & Lifecycle Redesign (ADR-008):** Lazy-importing ML analytics reduced FastAPI startup from `24.83s` to `2.3s–3.2s`; strict staged readiness, descendant/listener PID cleanup, partial-startup rollback, duplicate-instance reuse, port-conflict diagnostics, and secret log sanitization all passed across `14/14` automated PS 5.1 tests.
 - **Query Performance (All Non-Empty `EXPLAIN (ANALYZE, BUFFERS)`):** FEFO hot-path batch lookup (`product_id=282`, `2` rows) improved **`7.29x`** (`0.136 ms` indexed vs `0.991 ms` seq-scan); single-product sales history (`50` rows) improved **`4.18x`** (`4.686 ms` vs `19.589 ms`); full 24-month 6-table scan (`B5`, `104,215` sale items) honestly confirmed PostgreSQL's optimizer chooses sequential + hash aggregation (`464.18 ms`). Full plans in [docs/evidence/performance_benchmarks.md](docs/evidence/performance_benchmarks.md).
 - **Forecasting (Untouched Sep–Nov 2026 Test Set):** `Seasonal Ridge` achieved `14.12%` Test WAPE (`MAE 27.55` units) vs `17.26%` 7-Day Seasonal Naive and `28.93%` Naive Last-Day; leak-free Validation-calibrated 80% empirical prediction intervals achieved **`71.4%`** out-of-sample test coverage.
 
